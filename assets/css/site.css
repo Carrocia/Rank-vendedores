@@ -123,7 +123,7 @@
   html.scroll-motion-ready .scroll-reveal {
     opacity: 0;
     transform: translate3d(0, 14px, 0);
-    transition: opacity 460ms ease, transform 560ms cubic-bezier(.22, 1, .36, 1);
+    transition: opacity 460ms ease var(--scroll-reveal-delay, 0ms), transform 560ms cubic-bezier(.22, 1, .36, 1) var(--scroll-reveal-delay, 0ms);
   }
   html.scroll-motion-ready .scroll-reveal.is-visible { opacity: 1; transform: translate3d(0, 0, 0); }
   @media (prefers-reduced-motion: reduce) {

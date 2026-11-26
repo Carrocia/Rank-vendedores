@@ -8,9 +8,17 @@
     .sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
 
   const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || false;
+  const staggerTargets = [
+    ...document.querySelectorAll('.podium-cols > .podium-section'),
+    ...document.querySelectorAll('#publicRenovacoes > .churn-panel'),
+  ];
+  staggerTargets.forEach((target, index) => {
+    target.style.setProperty('--scroll-reveal-delay', `${(index % 2) * 90}ms`);
+  });
   const revealTargets = [...new Set([
     ...sections,
     ...document.querySelectorAll('.ranking-panel'),
+    ...staggerTargets,
   ])];
 
   if (!reduceMotion && 'IntersectionObserver' in window) {
