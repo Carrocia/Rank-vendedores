@@ -606,7 +606,8 @@ body.an-modal-open { overflow:hidden; }
   min-width:0; flex: 1; padding: 0 0 0 26px; display: flex; flex-direction: column; gap: 24px;
 }
 .adm-section { display: none; }
-.adm-section.active { display: flex; flex-direction: column; gap: 20px; }
+.adm-section.active { display: flex; flex-direction: column; gap: 20px; animation: admSectionEnter 240ms cubic-bezier(.22,1,.36,1) both; }
+@keyframes admSectionEnter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
 .adm-section-title {
   font-size: 1.28rem; font-weight: 800; color: var(--heading-color);
@@ -1769,6 +1770,7 @@ body.adm-modal-open .toast-close { border-radius: 6px; }
 
 @media (prefers-reduced-motion: reduce) {
   .adm-overlay.active { animation: none; }
+  .adm-section.active { animation: none; }
   .adm-month-popover { animation: none; }
   .adm-stat-card, .adm-meta-group, .adm-report-card, .adm-btn, .adm-dashboard-action,
   .adm-sidebar-toggle, .adm-dashboard-week-arrow, .adm-nav-item, .tema-opt { transition: none; }
