@@ -184,7 +184,7 @@ function renderListaClassificacao(containerId, entries, mode, options = {}) {
         grupoSelos.setAttribute('aria-label', 'Selos das metas individuais');
         selos.forEach(seloTier => {
           const selo = document.createElement('img');
-          selo.className = 'ranking-full-tier-badge';
+          selo.className = `ranking-full-tier-badge${seloTier.tier === 'm1' ? ' is-m1' : seloTier.tier === 'm2' ? ' is-m2' : seloTier.tier === 'm3' ? ' is-m3' : ''}`;
           selo.src = LIST_TIER_ASSETS[seloTier.tier];
           selo.alt = seloTier.tier === 'naoAtingida'
             ? `Meta ${seloTier.label} ainda não atingida`
