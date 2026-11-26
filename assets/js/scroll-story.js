@@ -1,0 +1,93 @@
+(() => {
+  const root = document.documentElement;
+  const nav = document.querySelector('.public-section-nav');
+  const links = [...(nav?.querySelectorAll('a[href^="#"]') || [])];
+  const sections = links
+    .map(link => document.getElementById(decodeURIComponent(link.hash.slice(1))))
+    .filter(Boolean)
+    .sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
+
+  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || false;
+  const revealTargets = [...new Set([
+    ...sections,
+    ...document.querySelectorAll('.ranking-panel'),
+  ])];
+
+  if (!reduceMotion && 'IntersectionObserver' in window) {
+    root.classList.add('scroll-motion-ready');
+    const revealObserver = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.add('is-visible');
+        revealObserver.unobserve(entry.target);
+      });
+    }, { threshold: 0.08, rootMargin: '0px 0px -7% 0px' });
+
+    revealTargets.forEach(target => {
+      target.classList.add('scroll-reveal');
+      revealObserver.observe(target);
+    });
+  }
+
+  if (!nav || !sections.length) return;
+
+  let updatePending = false;
+  const updateCurrentSection = () => {
+    updatePending = false;
+    const probe = Math.min(Math.max(110, window.innerHeight * 0.3), window.innerHeight - 40);
+    const visibleSections = sections.filter(section => section.getClientRects().length);
+    let current = null;
+
+    for (const section of visibleSections) {
+      if (section.getBoundingClientRect().top <= probe) current = section;
+      else break;
+    }
+
+    const rankingSection = document.getElementById('publicRanking');
+    const metaSection = document.getElementById('metaCardSection');
+    const renewalSection = document.getElementById('publicRenovacoes');
+    const rankingTop = rankingSection?.getBoundingClientRect().top ?? Infinity;
+    const metaRect = metaSection?.getBoundingClientRect();
+    const renewalTop = renewalSection?.getBoundingClientRect().top ?? Infinity;
+    const insideMeta = Boolean(metaRect && metaRect.top <= probe && metaRect.bottom > probe);
+    const insideRankingArea = rankingTop <= probe && renewalTop > probe;
+
+    // O ranking continua sendo a seção ativa após o card de meta até começar
+    // a área de renovações; o card de meta mantém destaque enquanto ocupa a faixa visível.
+    if (insideRankingArea) current = insideMeta ? metaSection : rankingSection;
+    if (window.scrollY < 80) current = metaSection || visibleSections[0] || null;
+    if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) {
+      current = visibleSections[visibleSections.length - 1] || current;
+    }
+
+    links.forEach(link => {
+      if (current && link.hash === `#${current.id}`) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+
+    const mobileNav = document.getElementById('mobilePublicNav');
+    if (mobileNav) {
+      const mobileDestination = window.scrollY < 80
+        ? 'inicio'
+        : insideRankingArea && insideMeta
+            ? 'meta'
+            : insideRankingArea
+              ? 'ranking'
+              : 'mais';
+      mobileNav.querySelectorAll('[data-mobile-public]').forEach(button => {
+        if (button.dataset.mobilePublic === mobileDestination) button.setAttribute('aria-current', 'page');
+        else button.removeAttribute('aria-current');
+      });
+    }
+  };
+  const scheduleCurrentSectionUpdate = () => {
+    if (updatePending) return;
+    updatePending = true;
+    window.requestAnimationFrame(updateCurrentSection);
+  };
+
+  window.addEventListener('scroll', scheduleCurrentSectionUpdate, { passive: true });
+  window.addEventListener('resize', scheduleCurrentSectionUpdate, { passive: true });
+  window.addEventListener('hashchange', scheduleCurrentSectionUpdate);
+  updateCurrentSection();
+})();

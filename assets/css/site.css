@@ -117,8 +117,20 @@
     font-size: .72rem; font-weight: 700; text-decoration: none; transition: color .18s ease, background .18s ease;
   }
   .public-section-nav a:hover { color: var(--heading-color); background: var(--surface-hover); }
+  .public-section-nav a[aria-current="location"] { color: var(--heading-color); background: rgba(var(--accent-rgb), .13); box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), .2); }
   #publicRanking, #metaCardSection, #publicRenovacoes, #muralSection, #publicEvolution { scroll-margin-top: 76px; }
   .public-section-lead { max-width: 760px; margin: -4px 0 16px; color: var(--text-muted); font-size: .82rem; line-height: 1.6; }
+  html.scroll-motion-ready .scroll-reveal {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+    transition: opacity 460ms ease, transform 560ms cubic-bezier(.22, 1, .36, 1);
+    will-change: opacity, transform;
+  }
+  html.scroll-motion-ready .scroll-reveal.is-visible { opacity: 1; transform: translate3d(0, 0, 0); will-change: auto; }
+  @media (prefers-reduced-motion: reduce) {
+    html.scroll-motion-ready .scroll-reveal,
+    html.scroll-motion-ready .scroll-reveal.is-visible { opacity: 1; transform: none; transition: none; will-change: auto; }
+  }
   .monthly-team-pulse { display: grid; grid-template-columns: minmax(0, 1fr) minmax(140px, .65fr); align-items: center; gap: 18px; margin: 0 0 22px; padding: 16px 20px; border: 1px solid rgba(var(--accent-rgb),.2); border-radius: 15px; background: linear-gradient(100deg, rgba(var(--accent-rgb),.055), rgba(var(--accent2-rgb),.035)); }
   .monthly-team-pulse[hidden] { display: none; }
   .monthly-team-pulse-copy { display: grid; gap: 3px; min-width: 0; }
