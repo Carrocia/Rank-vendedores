@@ -67,7 +67,9 @@
 
     const mobileNav = document.getElementById('mobilePublicNav');
     if (mobileNav) {
-      const mobileDestination = window.scrollY < 80
+      const mobileDestination = root.dataset.activeTab === 'opa'
+        ? 'ranking'
+        : window.scrollY < 80
         ? 'inicio'
         : insideRankingArea && insideMeta
             ? 'meta'
