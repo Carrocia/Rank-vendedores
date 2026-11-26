@@ -1,5 +1,6 @@
 (() => {
   const root = document.documentElement;
+  const pageProgress = document.getElementById('pageScrollProgress');
   const nav = document.querySelector('.public-section-nav');
   const links = [...(nav?.querySelectorAll('a[href^="#"]') || [])];
   const sections = links
@@ -42,6 +43,11 @@
   let updatePending = false;
   const updateCurrentSection = () => {
     updatePending = false;
+    if (pageProgress) {
+      const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+      const progress = maxScroll > 0 ? Math.min(1, Math.max(0, window.scrollY / maxScroll)) : 0;
+      pageProgress.style.transform = `scaleX(${progress})`;
+    }
     const probe = Math.min(Math.max(110, window.innerHeight * 0.3), window.innerHeight - 40);
     const visibleSections = sections.filter(section => section.getClientRects().length);
     let current = null;
