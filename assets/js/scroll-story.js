@@ -68,6 +68,7 @@
   if (!nav || !sections.length) return;
 
   let updatePending = false;
+  let lastCurrentId = null;
   const updateCurrentSection = () => {
     updatePending = false;
     if (pageProgress) {
@@ -101,10 +102,26 @@
       current = visibleSections[visibleSections.length - 1] || current;
     }
 
+    let activeLink = null;
     links.forEach(link => {
-      if (current && link.hash === `#${current.id}`) link.setAttribute('aria-current', 'location');
-      else link.removeAttribute('aria-current');
+      if (current && link.hash === `#${current.id}`) {
+        link.setAttribute('aria-current', 'location');
+        activeLink = link;
+      } else link.removeAttribute('aria-current');
     });
+
+    // Em telas médias, mantenha o atalho da seção ativa à vista sem alterar
+    // a rolagem vertical da página.
+    if (activeLink && current.id !== lastCurrentId && nav.getClientRects().length) {
+      const navRect = nav.getBoundingClientRect();
+      const linkRect = activeLink.getBoundingClientRect();
+      const isOutside = linkRect.left < navRect.left || linkRect.right > navRect.right;
+      if (isOutside && nav.scrollWidth > nav.clientWidth) {
+        const left = nav.scrollLeft + linkRect.left - navRect.left - (nav.clientWidth - linkRect.width) / 2;
+        nav.scrollTo({ left: Math.max(0, left), behavior: reduceMotion ? 'auto' : 'smooth' });
+      }
+    }
+    lastCurrentId = current?.id || null;
 
     const mobileNav = document.getElementById('mobilePublicNav');
     if (mobileNav) {
