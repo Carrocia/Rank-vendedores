@@ -22,12 +22,28 @@
     ...staggerTargets,
   ])];
 
+  const activateChart = sectionId => {
+    const section = document.getElementById(sectionId);
+    if (!section?.classList.contains('is-visible')) return;
+    if (sectionId === 'publicEvolution') {
+      const card = section.querySelector('.evo-chart-card');
+      if (card?.querySelector('.evo-line-path')) card.classList.add('is-chart-visible');
+    }
+    if (sectionId === 'publicPlanSales') {
+      const chart = section.querySelector('.donut-chart');
+      if (chart?.style.background) chart.classList.add('is-chart-visible');
+    }
+  };
+
   if (!reduceMotion && 'IntersectionObserver' in window) {
     root.classList.add('scroll-motion-ready');
     const revealObserver = new IntersectionObserver(entries => {
       entries.forEach(entry => {
         if (!entry.isIntersecting) return;
         entry.target.classList.add('is-visible');
+        if (entry.target.id === 'publicEvolution' || entry.target.id === 'publicPlanSales') {
+          activateChart(entry.target.id);
+        }
         revealObserver.unobserve(entry.target);
       });
     }, { threshold: 0.08, rootMargin: '0px 0px -7% 0px' });
@@ -36,6 +52,17 @@
       target.classList.add('scroll-reveal');
       revealObserver.observe(target);
     });
+
+    const evolutionMarkup = document.getElementById('evolucaoChart');
+    const donut = document.getElementById('donutChart');
+    const chartObserver = new MutationObserver(records => {
+      const ids = new Set(records.map(record => record.target.id === 'donutChart' ? 'publicPlanSales' : 'publicEvolution'));
+      requestAnimationFrame(() => ids.forEach(activateChart));
+    });
+    if (evolutionMarkup) chartObserver.observe(evolutionMarkup, { childList: true, subtree: true });
+    if (donut) chartObserver.observe(donut, { attributes: true, attributeFilter: ['style'] });
+    activateChart('publicEvolution');
+    activateChart('publicPlanSales');
   }
 
   if (!nav || !sections.length) return;

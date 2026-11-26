@@ -940,7 +940,7 @@ function renderEvolucaoChart(vendasPorDia) {
           </linearGradient>
         </defs>
         <path d="${areaPath}" fill="url(#evoAreaGrad)" stroke="none"></path>
-        <path class="evo-line-path" d="${linePath}" fill="none" vector-effect="non-scaling-stroke" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
+        <path class="evo-line-path" pathLength="1" d="${linePath}" fill="none" vector-effect="non-scaling-stroke" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
       </svg>
       ${pointsHTML}
     </div>
