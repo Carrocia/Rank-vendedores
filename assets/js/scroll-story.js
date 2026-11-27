@@ -29,11 +29,20 @@
   ])];
   const revealProgressTargets = new Set();
   const clamp01 = value => Math.min(1, Math.max(0, value));
+  const centeredTopFor = (targetHeight, viewportHeight) => {
+    const safeTop = Math.min(84, viewportHeight * 0.12);
+    const safeBottom = Math.min(72, viewportHeight * 0.1);
+    const usableHeight = Math.max(1, viewportHeight - safeTop - safeBottom);
+    return safeTop + (usableHeight - Math.min(targetHeight, usableHeight * 0.82)) / 2;
+  };
   const updateRevealTargetProgress = target => {
     if (!target.getClientRects().length) return;
     const height = Math.max(1, window.innerHeight);
     const rect = target.getBoundingClientRect();
-    const enter = clamp01((height * 0.88 - rect.top) / (height * 0.3));
+    const isTopicSection = sections.includes(target);
+    const startsAt = height * (isTopicSection ? 0.92 : 0.88);
+    const completesAt = isTopicSection ? centeredTopFor(rect.height, height) : height * 0.58;
+    const enter = clamp01((startsAt - rect.top) / Math.max(1, startsAt - completesAt));
     const leave = clamp01((rect.bottom + height * 0.08) / (height * 0.2));
     const progress = Math.min(enter, leave);
     target.style.setProperty('--scroll-story-opacity', progress.toFixed(3));
@@ -47,11 +56,11 @@
     let progress = 1;
     if (!reduceMotion && root.classList.contains('scroll-motion-ready')) {
       const card = section.querySelector('.evo-chart-card');
-      const top = card?.getBoundingClientRect().top ?? section.getBoundingClientRect().top;
       const height = Math.max(1, window.innerHeight);
+      const cardRect = card?.getBoundingClientRect() || section.getBoundingClientRect();
       const startsAt = height * 0.92;
-      const completesAt = height * 0.32;
-      progress = clamp01((startsAt - top) / (startsAt - completesAt));
+      const completesAt = centeredTopFor(cardRect.height, height);
+      progress = clamp01((startsAt - cardRect.top) / Math.max(1, startsAt - completesAt));
     }
     plot.dataset.evoProgress = progress.toFixed(3);
     const endX = Number(plot.dataset.evoEndX) || 0;
