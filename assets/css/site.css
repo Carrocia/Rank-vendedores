@@ -1362,8 +1362,8 @@
       radial-gradient(ellipse at 84% 130%, rgba(226,242,255,.12) 0 16%, transparent 58%),
       linear-gradient(to top, rgba(204,231,250,.09), transparent 78%);
   }
-  .natal-arvore { left: clamp(8px, 2vw, 30px); bottom: 12px; width: clamp(68px, 8vw, 112px); opacity: 0.76; }
-  .natal-presente { right: clamp(8px, 2vw, 30px); bottom: 10px; width: clamp(72px, 8vw, 112px); opacity: 0.76; }
+  .natal-arvore { left: clamp(8px, 2vw, 30px); bottom: 12px; width: clamp(68px, 8vw, 112px); opacity: 0.12; }
+  .natal-presente { right: clamp(8px, 2vw, 30px); bottom: 10px; width: clamp(72px, 8vw, 112px); opacity: 0.12; }
   .hero-panel .natal-guirlanda {
     position: absolute; z-index: 1; top: 0; right: 0; width: min(410px, 38%); height: 138px;
     object-fit: contain; object-position: right top; opacity: .94;
@@ -1373,8 +1373,8 @@
   html[data-season="natal"] .header-logo { position: relative; }
   html[data-season="natal"] .natal-gorro { position: absolute; z-index: 2; width: 38%; top: -18%; left: -8%; transform: rotate(-22deg); filter: drop-shadow(0 3px 3px rgba(0,0,0,.2)); pointer-events: none; }
   .natal-treno {
-    position: fixed; z-index: 30; top: clamp(72px, 12vh, 128px); left: 0;
-    width: min(350px, 48vw); height: auto; pointer-events: none;
+    position: fixed; z-index: 0; top: clamp(72px, 12vh, 128px); left: 0;
+    width: min(350px, 48vw); height: auto; opacity: .28; pointer-events: none;
     animation: natalTreno 24s linear both; filter: drop-shadow(0 4px 8px rgba(0,0,0,.22));
   }
   @keyframes natalTreno { from { transform: translateX(105vw); } to { transform: translateX(-105%); } }
@@ -1390,11 +1390,11 @@
   }
   @media (max-width: 640px) {
     .natal-neve { height: 48px; }
-    .natal-arvore { left: 3px; bottom: 6px; width: 62px; opacity: .68; }
-    .natal-presente { right: 3px; bottom: 6px; width: 64px; opacity: .68; }
+    .natal-arvore { left: 3px; bottom: 6px; width: 62px; opacity: .1; }
+    .natal-presente { right: 3px; bottom: 6px; width: 64px; opacity: .1; }
     .hero-panel .natal-guirlanda { width: min(270px, 58%); height: 92px; opacity: .78; }
     html[data-season="natal"] .natal-gorro { width: 38%; top: -18%; left: -8%; }
-    .natal-treno { top: 76px; width: min(250px, 58vw); }
+    .natal-treno { top: 76px; width: min(250px, 58vw); opacity: .2; }
   }
   @media (prefers-reduced-motion: reduce) {
     .season-fx { display: none; }
