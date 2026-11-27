@@ -136,6 +136,7 @@
   html.scroll-motion-ready .scroll-reveal.is-visible { opacity: 1; transform: translate3d(0, 0, 0); }
   @media (prefers-reduced-motion: reduce) {
     .page-scroll-progress { transition: none; }
+    html.scroll-motion-ready .podium-section h2::before { opacity: 1; transform: none; filter: none; transition: none; }
     html.scroll-motion-ready .scroll-reveal,
     html.scroll-motion-ready .scroll-reveal.is-visible { opacity: 1; transform: none; transition: none; }
     html.scroll-motion-ready #publicEvolution .evo-line-path { stroke-dasharray: none !important; stroke-dashoffset: 0 !important; transition: none !important; }
@@ -540,6 +541,8 @@
     border-radius: 3px; display: inline-block; box-shadow: 0 0 10px var(--accent-glow);
     flex-shrink: 0;
   }
+  html.scroll-motion-ready .podium-section h2::before { opacity: .68; transform: scaleY(.78); filter: none; transition: opacity 380ms ease, transform 460ms cubic-bezier(.22,1,.36,1), filter 380ms ease; }
+  html.scroll-motion-ready .podium-section.scroll-story-current h2::before { opacity: 1; transform: scaleY(1); filter: drop-shadow(0 0 4px var(--accent-glow)); }
   .podium-section h2 { flex-wrap: wrap; }
   .section-meta-pill {
     font-size:0.72rem; font-weight: 700; color: var(--text-muted);

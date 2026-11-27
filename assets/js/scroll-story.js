@@ -107,6 +107,8 @@
       current = visibleSections[visibleSections.length - 1] || current;
     }
 
+    sections.forEach(section => section.classList.toggle('scroll-story-current', section === current));
+
     let activeLink = null;
     links.forEach(link => {
       if (current && link.hash === `#${current.id}`) {
