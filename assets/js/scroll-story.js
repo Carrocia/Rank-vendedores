@@ -15,17 +15,9 @@
     .sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
 
   const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || false;
-  const staggerTargets = [
-    ...document.querySelectorAll('.podium-cols > .podium-section'),
-    ...document.querySelectorAll('#publicRenovacoes > .churn-panel'),
-  ];
-  staggerTargets.forEach((target, index) => {
-    target.style.setProperty('--scroll-reveal-delay', `${(index % 2) * 90}ms`);
-  });
   const revealTargets = [...new Set([
     ...sections,
     ...document.querySelectorAll('.ranking-panel'),
-    ...staggerTargets,
   ])];
   const revealProgressTargets = new Set();
   const clamp01 = value => Math.min(1, Math.max(0, value));
@@ -93,32 +85,6 @@
       revealObserver.observe(target);
     };
     revealTargets.forEach(observeRevealTarget);
-
-    document.querySelectorAll('.ranking-full-list').forEach(list => {
-      const observeRankingRows = () => {
-        [...list.querySelectorAll('.ranking-full-row:not(.scroll-reveal)')].forEach(row => {
-          const index = [...list.children].indexOf(row);
-          row.style.setProperty('--scroll-reveal-delay', `${Math.min(index, 5) * 45}ms`);
-          observeRevealTarget(row);
-        });
-      };
-      observeRankingRows();
-      new MutationObserver(observeRankingRows).observe(list, { childList: true });
-    });
-
-    const muralGrid = document.getElementById('muralGrid');
-    if (muralGrid) {
-      const observeMuralCards = () => {
-        [...muralGrid.querySelectorAll('.mural-card:not(.scroll-reveal)')].forEach(card => {
-          const group = card.parentElement;
-          const index = [...(group?.children || [])].filter(item => item.classList.contains('mural-card')).indexOf(card);
-          card.style.setProperty('--scroll-reveal-delay', `${Math.min(Math.max(index, 0), 5) * 45}ms`);
-          observeRevealTarget(card);
-        });
-      };
-      observeMuralCards();
-      new MutationObserver(observeMuralCards).observe(muralGrid, { childList: true, subtree: true });
-    }
 
     const evolutionMarkup = document.getElementById('evolucaoChart');
     const donut = document.getElementById('donutChart');

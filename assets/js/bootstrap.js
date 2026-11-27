@@ -143,13 +143,16 @@
     if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', decorar, { once: true }); return; }
     var t = TEMAS[estado.id];
     var badge = document.getElementById('seasonBadge');
-    if (badge) { if (t) { badge.textContent = t.icone + ' ' + t.nome; badge.hidden = false; } else { badge.hidden = true; } }
+    if (badge) {
+      if (t && estado.id !== 'natal') { badge.textContent = t.icone + ' ' + t.nome; badge.hidden = false; }
+      else badge.hidden = true;
+    }
     var host = document.querySelector('.bg-fx');
     if (!host) return;
     limparNatal();
     var velho = host.querySelector('.season-fx'); if (velho) velho.remove();
     var reduz = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (!t || !estado.fx || reduz) return;
+    if (!t || !estado.fx || reduz || estado.id === 'natal') return;
     if (estado.id === 'natal') {
       var decor = document.createElement('div');
       decor.className = 'natal-decor';
