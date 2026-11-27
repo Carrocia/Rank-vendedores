@@ -27,6 +27,19 @@
     ...document.querySelectorAll('.ranking-panel'),
     ...staggerTargets,
   ])];
+  const revealProgressTargets = new Set();
+  const clamp01 = value => Math.min(1, Math.max(0, value));
+  const updateRevealTargetProgress = target => {
+    if (!target.getClientRects().length) return;
+    const height = Math.max(1, window.innerHeight);
+    const rect = target.getBoundingClientRect();
+    const enter = clamp01((height * 0.88 - rect.top) / (height * 0.3));
+    const leave = clamp01((rect.bottom + height * 0.08) / (height * 0.2));
+    const progress = Math.min(enter, leave);
+    target.style.setProperty('--scroll-story-opacity', progress.toFixed(3));
+    target.style.setProperty('--scroll-story-y', `${((1 - progress) * 20).toFixed(1)}px`);
+  };
+  const updateRevealProgress = () => revealProgressTargets.forEach(updateRevealTargetProgress);
 
   const activateChart = sectionId => {
     const section = document.getElementById(sectionId);
@@ -45,18 +58,20 @@
     root.classList.add('scroll-motion-ready');
     const revealObserver = new IntersectionObserver(entries => {
       entries.forEach(entry => {
-        if (!entry.isIntersecting) return;
-        entry.target.classList.add('is-visible');
+        entry.target.classList.toggle('is-visible', entry.isIntersecting);
+        updateRevealTargetProgress(entry.target);
         if (entry.target.id === 'publicEvolution' || entry.target.id === 'publicPlanSales') {
-          activateChart(entry.target.id);
+          if (entry.isIntersecting) activateChart(entry.target.id);
+          else entry.target.querySelector('.evo-chart-card, .donut-chart')?.classList.remove('is-chart-visible');
         }
-        revealObserver.unobserve(entry.target);
       });
     }, { threshold: 0.08, rootMargin: '0px 0px -7% 0px' });
 
     const observeRevealTarget = target => {
       if (target.classList.contains('scroll-reveal')) return;
       target.classList.add('scroll-reveal');
+      revealProgressTargets.add(target);
+      updateRevealTargetProgress(target);
       revealObserver.observe(target);
     };
     revealTargets.forEach(observeRevealTarget);
@@ -109,6 +124,7 @@
       const drift = Math.min(92, Math.max(0, window.scrollY * 0.018));
       root.style.setProperty('--story-grid-shift', `${-drift}px`);
       root.style.setProperty('--story-orb-shift', `${drift * 0.46}px`);
+      updateRevealProgress();
     }
     if (pageProgress) {
       const maxScroll = document.documentElement.scrollHeight - window.innerHeight;

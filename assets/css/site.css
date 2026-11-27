@@ -129,16 +129,15 @@
   #publicRanking, #metaCardSection, #publicRenovacoes, #muralSection, #publicEvolution, #publicPlanSales, #publicConquistas { scroll-margin-top: 76px; }
   .public-section-lead { max-width: 760px; margin: -4px 0 16px; color: var(--text-muted); font-size: .82rem; line-height: 1.6; }
   html.scroll-motion-ready .scroll-reveal {
-    opacity: 0;
-    transform: translate3d(0, 20px, 0);
-    transition: opacity 560ms ease var(--scroll-reveal-delay, 0ms), transform 660ms cubic-bezier(.22, 1, .36, 1) var(--scroll-reveal-delay, 0ms);
+    opacity: var(--scroll-story-opacity, 1);
+    translate: 0 var(--scroll-story-y, 0px);
+    transition: none;
   }
-  html.scroll-motion-ready .scroll-reveal.is-visible { opacity: 1; transform: translate3d(0, 0, 0); }
   @media (prefers-reduced-motion: reduce) {
     .page-scroll-progress { transition: none; }
     html.scroll-motion-ready .podium-section h2::before { opacity: 1; transform: none; filter: none; transition: none; }
     html.scroll-motion-ready .scroll-reveal,
-    html.scroll-motion-ready .scroll-reveal.is-visible { opacity: 1; transform: none; transition: none; }
+    html.scroll-motion-ready .scroll-reveal.is-visible { opacity: 1; translate: none; transform: none; transition: none; }
     html.scroll-motion-ready #publicEvolution .evo-line-path { stroke-dasharray: none !important; stroke-dashoffset: 0 !important; transition: none !important; }
     html.scroll-motion-ready #publicEvolution .evo-point { opacity: 1 !important; transform: translate(-50%,-50%) !important; transition: none !important; }
     html.scroll-motion-ready #publicEvolution .evo-point-value { opacity: 1 !important; transform: translate(-50%,-100%) !important; transition: none !important; }
