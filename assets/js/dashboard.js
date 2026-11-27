@@ -923,9 +923,9 @@ function renderEvolucaoChart(vendasPorDia) {
   }));
   const linePath = points.map((p, i) => (i === 0 ? 'M' : 'L') + p.xPct.toFixed(2) + ',' + p.yPct.toFixed(2)).join(' ');
   const areaPath = linePath + ` L${points[points.length - 1].xPct.toFixed(2)},${H} L${points[0].xPct.toFixed(2)},${H} Z`;
-  const pointsHTML = points.map(p => `
-    <div class="evo-point-value" style="left:${p.xPct}%; top:${p.yPct}%;">${p.d.vendas}</div>
-    <div class="evo-point" style="left:${p.xPct}%; top:${p.yPct}%;"></div>
+  const pointsHTML = points.map((p, index) => `
+    <div class="evo-point-value" style="left:${p.xPct}%; top:${p.yPct}%; --evo-point-delay:${Math.min(index, 7) * 55}ms">${p.d.vendas}</div>
+    <div class="evo-point" style="left:${p.xPct}%; top:${p.yPct}%; --evo-point-delay:${Math.min(index, 7) * 55}ms"></div>
   `).join('');
   const labelsHTML = points.map(p => `
     <div class="evo-point-label" style="left:${p.xPct}%;">${p.d.dia}</div>

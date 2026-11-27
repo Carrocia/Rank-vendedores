@@ -140,6 +140,8 @@
     html.scroll-motion-ready .scroll-reveal,
     html.scroll-motion-ready .scroll-reveal.is-visible { opacity: 1; transform: none; transition: none; }
     html.scroll-motion-ready #publicEvolution .evo-line-path { stroke-dasharray: none !important; stroke-dashoffset: 0 !important; transition: none !important; }
+    html.scroll-motion-ready #publicEvolution .evo-point { opacity: 1 !important; transform: translate(-50%,-50%) !important; transition: none !important; }
+    html.scroll-motion-ready #publicEvolution .evo-point-value { opacity: 1 !important; transform: translate(-50%,-100%) !important; transition: none !important; }
     html.scroll-motion-ready #publicPlanSales .donut-chart { opacity: 1 !important; transform: none !important; transition: none !important; }
   }
   .monthly-team-pulse { display: grid; grid-template-columns: minmax(0, 1fr) minmax(140px, .65fr); align-items: center; gap: 18px; margin: 0 0 22px; padding: 16px 20px; border: 1px solid rgba(var(--accent-rgb),.2); border-radius: 15px; background: linear-gradient(100deg, rgba(var(--accent-rgb),.055), rgba(var(--accent2-rgb),.035)); }
@@ -1148,6 +1150,10 @@
   .evo-line-path { stroke: var(--accent); }
   html.scroll-motion-ready #publicEvolution .evo-chart-card:not(.is-chart-visible) .evo-line-path { stroke-dasharray: 1; stroke-dashoffset: 1; }
   html.scroll-motion-ready #publicEvolution .evo-chart-card.is-chart-visible .evo-line-path { stroke-dasharray: 1; stroke-dashoffset: 0; transition: stroke-dashoffset 950ms cubic-bezier(.22,1,.36,1); }
+  html.scroll-motion-ready #publicEvolution .evo-chart-card:not(.is-chart-visible) .evo-point { opacity: 0; transform: translate(-50%,-50%) scale(.45); }
+  html.scroll-motion-ready #publicEvolution .evo-chart-card.is-chart-visible .evo-point { opacity: 1; transform: translate(-50%,-50%) scale(1); transition: opacity 260ms ease var(--evo-point-delay,0ms), transform 360ms cubic-bezier(.22,1,.36,1) var(--evo-point-delay,0ms); }
+  html.scroll-motion-ready #publicEvolution .evo-chart-card:not(.is-chart-visible) .evo-point-value { opacity: 0; transform: translate(-50%,-100%) translateY(5px); }
+  html.scroll-motion-ready #publicEvolution .evo-chart-card.is-chart-visible .evo-point-value { opacity: 1; transform: translate(-50%,-100%); transition: opacity 260ms ease var(--evo-point-delay,0ms), transform 360ms cubic-bezier(.22,1,.36,1) var(--evo-point-delay,0ms); }
   .evo-point {
     position: absolute; transform: translate(-50%, -50%);
     width: 10px; height: 10px; border-radius: 50%;
