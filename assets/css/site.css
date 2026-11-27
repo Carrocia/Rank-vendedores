@@ -130,8 +130,8 @@
   .public-section-lead { max-width: 760px; margin: -4px 0 16px; color: var(--text-muted); font-size: .82rem; line-height: 1.6; }
   html.scroll-motion-ready .scroll-reveal {
     opacity: 0;
-    transform: translate3d(0, 14px, 0);
-    transition: opacity 460ms ease var(--scroll-reveal-delay, 0ms), transform 560ms cubic-bezier(.22, 1, .36, 1) var(--scroll-reveal-delay, 0ms);
+    transform: translate3d(0, 20px, 0);
+    transition: opacity 560ms ease var(--scroll-reveal-delay, 0ms), transform 660ms cubic-bezier(.22, 1, .36, 1) var(--scroll-reveal-delay, 0ms);
   }
   html.scroll-motion-ready .scroll-reveal.is-visible { opacity: 1; transform: translate3d(0, 0, 0); }
   @media (prefers-reduced-motion: reduce) {
@@ -142,6 +142,7 @@
     html.scroll-motion-ready #publicEvolution .evo-line-path { stroke-dasharray: none !important; stroke-dashoffset: 0 !important; transition: none !important; }
     html.scroll-motion-ready #publicEvolution .evo-point { opacity: 1 !important; transform: translate(-50%,-50%) !important; transition: none !important; }
     html.scroll-motion-ready #publicEvolution .evo-point-value { opacity: 1 !important; transform: translate(-50%,-100%) !important; transition: none !important; }
+    html.scroll-motion-ready #publicEvolution .evo-point-label { opacity: 1 !important; transform: translateX(-50%) !important; transition: none !important; }
     html.scroll-motion-ready #publicPlanSales .donut-chart { opacity: 1 !important; transform: none !important; transition: none !important; }
   }
   .monthly-team-pulse { display: grid; grid-template-columns: minmax(0, 1fr) minmax(140px, .65fr); align-items: center; gap: 18px; margin: 0 0 22px; padding: 16px 20px; border: 1px solid rgba(var(--accent-rgb),.2); border-radius: 15px; background: linear-gradient(100deg, rgba(var(--accent-rgb),.055), rgba(var(--accent2-rgb),.035)); }
@@ -1154,6 +1155,8 @@
   html.scroll-motion-ready #publicEvolution .evo-chart-card.is-chart-visible .evo-point { opacity: 1; transform: translate(-50%,-50%) scale(1); transition: opacity 260ms ease var(--evo-point-delay,0ms), transform 360ms cubic-bezier(.22,1,.36,1) var(--evo-point-delay,0ms); }
   html.scroll-motion-ready #publicEvolution .evo-chart-card:not(.is-chart-visible) .evo-point-value { opacity: 0; transform: translate(-50%,-100%) translateY(5px); }
   html.scroll-motion-ready #publicEvolution .evo-chart-card.is-chart-visible .evo-point-value { opacity: 1; transform: translate(-50%,-100%); transition: opacity 260ms ease var(--evo-point-delay,0ms), transform 360ms cubic-bezier(.22,1,.36,1) var(--evo-point-delay,0ms); }
+  html.scroll-motion-ready #publicEvolution .evo-chart-card:not(.is-chart-visible) .evo-point-label { opacity: 0; transform: translateX(-50%) translateY(4px); }
+  html.scroll-motion-ready #publicEvolution .evo-chart-card.is-chart-visible .evo-point-label { opacity: 1; transform: translateX(-50%); transition: opacity 240ms ease var(--evo-label-delay,240ms), transform 340ms cubic-bezier(.22,1,.36,1) var(--evo-label-delay,240ms); }
   .evo-point {
     position: absolute; transform: translate(-50%, -50%);
     width: 10px; height: 10px; border-radius: 50%;

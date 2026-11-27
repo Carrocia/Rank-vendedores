@@ -1,5 +1,11 @@
 (() => {
   const root = document.documentElement;
+  window.addEventListener('pageshow', event => {
+    if (event.persisted || window.location.hash) return;
+    requestAnimationFrame(() => {
+      if (!window.location.hash) window.scrollTo(0, 0);
+    });
+  }, { once: true });
   const pageProgress = document.getElementById('pageScrollProgress');
   const nav = document.querySelector('.public-section-nav');
   const links = [...(nav?.querySelectorAll('a[href^="#"]') || [])];

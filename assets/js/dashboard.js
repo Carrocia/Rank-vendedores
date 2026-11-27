@@ -927,8 +927,8 @@ function renderEvolucaoChart(vendasPorDia) {
     <div class="evo-point-value" style="left:${p.xPct}%; top:${p.yPct}%; --evo-point-delay:${Math.min(index, 7) * 55}ms">${p.d.vendas}</div>
     <div class="evo-point" style="left:${p.xPct}%; top:${p.yPct}%; --evo-point-delay:${Math.min(index, 7) * 55}ms"></div>
   `).join('');
-  const labelsHTML = points.map(p => `
-    <div class="evo-point-label" style="left:${p.xPct}%;">${p.d.dia}</div>
+  const labelsHTML = points.map((p, index) => `
+    <div class="evo-point-label" style="left:${p.xPct}%; --evo-label-delay:${240 + Math.min(index, 7) * 55}ms">${p.d.dia}</div>
   `).join('');
   document.getElementById('evolucaoChart').innerHTML = `
     <div class="evo-plot">
