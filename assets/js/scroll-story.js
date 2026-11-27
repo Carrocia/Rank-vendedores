@@ -67,6 +67,20 @@
       new MutationObserver(observeRankingRows).observe(list, { childList: true });
     });
 
+    const muralGrid = document.getElementById('muralGrid');
+    if (muralGrid) {
+      const observeMuralCards = () => {
+        [...muralGrid.querySelectorAll('.mural-card:not(.scroll-reveal)')].forEach(card => {
+          const group = card.parentElement;
+          const index = [...(group?.children || [])].filter(item => item.classList.contains('mural-card')).indexOf(card);
+          card.style.setProperty('--scroll-reveal-delay', `${Math.min(Math.max(index, 0), 5) * 45}ms`);
+          observeRevealTarget(card);
+        });
+      };
+      observeMuralCards();
+      new MutationObserver(observeMuralCards).observe(muralGrid, { childList: true, subtree: true });
+    }
+
     const evolutionMarkup = document.getElementById('evolucaoChart');
     const donut = document.getElementById('donutChart');
     const chartObserver = new MutationObserver(records => {
