@@ -925,10 +925,12 @@ function renderEvolucaoChart(vendasPorDia) {
   }));
   const linePath = points.map((p, i) => (i === 0 ? 'M' : 'L') + p.xPct.toFixed(2) + ',' + p.yPct.toFixed(2)).join(' ');
   const areaPath = `${linePath} L${points[points.length - 1].xPct.toFixed(2)},${H} L${points[0].xPct.toFixed(2)},${H} Z`;
-  const progressInicial = document.documentElement.classList.contains('scroll-motion-ready') ? 0 : 1;
+  const chart = document.getElementById('evolucaoChart');
+  const chartCard = chart.closest('.evo-chart-card');
+  const progressoInicial = document.documentElement.classList.contains('scroll-motion-ready') && !chartCard?.classList.contains('is-chart-visible') ? 0 : 1;
   const ultimoXPct = points[points.length - 1]?.xPct || 0;
-  const pointsHTML = points.map(p => `
-    <button type="button" class="evo-point" style="left:${p.xPct}%; top:${p.yPct}%; --evo-day-position:${ultimoXPct ? (p.xPct / ultimoXPct).toFixed(3) : 1}" aria-label="${p.d.dia}: ${p.d.vendas} ${Number(p.d.vendas) === 1 ? 'venda' : 'vendas'}" title="${p.d.dia}: ${p.d.vendas} ${Number(p.d.vendas) === 1 ? 'venda' : 'vendas'}">
+  const pointsHTML = points.map((p, index) => `
+    <button type="button" class="evo-point" tabindex="${progressoInicial ? 0 : -1}" style="left:${p.xPct}%; top:${p.yPct}%; --evo-point-delay:${Math.min(index, 6) * 90}ms" aria-label="${p.d.dia}: ${p.d.vendas} ${Number(p.d.vendas) === 1 ? 'venda' : 'vendas'}" title="${p.d.dia}: ${p.d.vendas} ${Number(p.d.vendas) === 1 ? 'venda' : 'vendas'}">
       <span class="evo-point-dot" aria-hidden="true"></span>
       <span class="evo-point-value" aria-hidden="true">${p.d.vendas}</span>
       <span class="evo-point-tooltip" aria-hidden="true"><b>${p.d.dia}</b><span>${p.d.vendas} ${Number(p.d.vendas) === 1 ? 'venda' : 'vendas'}</span></span>
@@ -939,10 +941,9 @@ function renderEvolucaoChart(vendasPorDia) {
     const isToday = index === hojeIndex;
     return `<div class="evo-point-label${isFuture ? ' is-future' : ''}${isToday ? ' is-today' : ''}" style="left:${index * stepX}%">${d.dia}${isToday ? '<span>HOJE</span>' : ''}</div>`;
   }).join('');
-  const chart = document.getElementById('evolucaoChart');
   chart.setAttribute('aria-label', `Vendas por dia nesta semana até ${diasAteHoje[diasAteHoje.length - 1]?.dia || 'hoje'}`);
   chart.innerHTML = `
-    <div class="evo-plot" data-evo-end-x="${ultimoXPct}" data-evo-progress="${progressInicial}">
+    <div class="evo-plot">
       <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
         <defs>
           <linearGradient id="evoAreaGrad" x1="0" y1="0" x2="0" y2="1">
@@ -950,7 +951,7 @@ function renderEvolucaoChart(vendasPorDia) {
             <stop offset="100%" style="stop-color:var(--accent);stop-opacity:0"/>
           </linearGradient>
           <mask id="evoScrollMask" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}">
-            <rect id="evoScrollMaskRect" x="0" y="0" width="${progressInicial * (points[points.length - 1]?.xPct || 0)}" height="${H}" fill="white"/>
+            <rect class="evo-scroll-mask-rect" x="0" y="0" width="${progressoInicial * ultimoXPct}" height="${H}" style="--evo-mask-end:${ultimoXPct}px" fill="white"/>
           </mask>
         </defs>
         <path d="${areaPath}" fill="url(#evoAreaGrad)" mask="url(#evoScrollMask)" stroke="none"></path>

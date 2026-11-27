@@ -49,35 +49,15 @@
     target.style.setProperty('--scroll-story-y', `${((1 - progress) * 20).toFixed(1)}px`);
   };
   const updateRevealProgress = () => revealProgressTargets.forEach(updateRevealTargetProgress);
-  const updateEvolutionDrawProgress = () => {
-    const section = document.getElementById('publicEvolution');
-    const plot = section?.querySelector('.evo-plot');
-    if (!plot) return;
-    let progress = 1;
-    if (!reduceMotion && root.classList.contains('scroll-motion-ready')) {
-      const card = section.querySelector('.evo-chart-card');
-      const height = Math.max(1, window.innerHeight);
-      const cardRect = card?.getBoundingClientRect() || section.getBoundingClientRect();
-      const startsAt = height * 0.92;
-      const completesAt = centeredTopFor(cardRect.height, height);
-      progress = clamp01((startsAt - cardRect.top) / Math.max(1, startsAt - completesAt));
-    }
-    plot.dataset.evoProgress = progress.toFixed(3);
-    const endX = Number(plot.dataset.evoEndX) || 0;
-    plot.querySelector('#evoScrollMaskRect')?.setAttribute('width', (endX * progress).toFixed(2));
-    plot.querySelectorAll('.evo-point').forEach(point => {
-      const visible = progress >= (Number.parseFloat(point.style.getPropertyValue('--evo-day-position')) || 0);
-      point.classList.toggle('is-evo-revealed', visible);
-      point.tabIndex = visible ? 0 : -1;
-    });
-  };
-
   const activateChart = sectionId => {
     const section = document.getElementById(sectionId);
     if (!section?.classList.contains('is-visible')) return;
     if (sectionId === 'publicEvolution') {
       const card = section.querySelector('.evo-chart-card');
-      if (card?.querySelector('.evo-line-path')) card.classList.add('is-chart-visible');
+      if (card?.querySelector('.evo-line-path')) {
+        card.classList.add('is-chart-visible');
+        card.querySelectorAll('.evo-point').forEach(point => { point.tabIndex = 0; });
+      }
     }
     if (sectionId === 'publicPlanSales') {
       const chart = section.querySelector('.donut-chart');
@@ -91,9 +71,16 @@
       entries.forEach(entry => {
         entry.target.classList.toggle('is-visible', entry.isIntersecting);
         updateRevealTargetProgress(entry.target);
-        if (entry.target.id === 'publicEvolution' || entry.target.id === 'publicPlanSales') {
+        if (entry.target.id === 'publicEvolution') {
           if (entry.isIntersecting) activateChart(entry.target.id);
-          else entry.target.querySelector('.evo-chart-card, .donut-chart')?.classList.remove('is-chart-visible');
+          else {
+            const card = entry.target.querySelector('.evo-chart-card');
+            card?.classList.remove('is-chart-visible');
+            card?.querySelectorAll('.evo-point').forEach(point => { point.tabIndex = -1; });
+          }
+        } else if (entry.target.id === 'publicPlanSales') {
+          if (entry.isIntersecting) activateChart(entry.target.id);
+          else entry.target.querySelector('.donut-chart')?.classList.remove('is-chart-visible');
         }
       });
     }, { threshold: 0.08, rootMargin: '0px 0px -7% 0px' });
@@ -137,18 +124,13 @@
     const donut = document.getElementById('donutChart');
     const chartObserver = new MutationObserver(records => {
       const ids = new Set(records.map(record => record.target.id === 'donutChart' ? 'publicPlanSales' : 'publicEvolution'));
-      requestAnimationFrame(() => {
-        ids.forEach(activateChart);
-        updateEvolutionDrawProgress();
-      });
+      requestAnimationFrame(() => ids.forEach(activateChart));
     });
     if (evolutionMarkup) chartObserver.observe(evolutionMarkup, { childList: true, subtree: true });
     if (donut) chartObserver.observe(donut, { attributes: true, attributeFilter: ['style'] });
     activateChart('publicEvolution');
     activateChart('publicPlanSales');
   }
-  updateEvolutionDrawProgress();
-
   if (!nav || !sections.length) return;
 
   let updatePending = false;
@@ -161,7 +143,6 @@
       root.style.setProperty('--story-orb-shift', `${drift * 0.46}px`);
       updateRevealProgress();
     }
-    updateEvolutionDrawProgress();
     if (pageProgress) {
       const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
       const progress = maxScroll > 0 ? Math.min(1, Math.max(0, window.scrollY / maxScroll)) : 0;
