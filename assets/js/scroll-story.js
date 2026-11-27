@@ -48,9 +48,23 @@
       });
     }, { threshold: 0.08, rootMargin: '0px 0px -7% 0px' });
 
-    revealTargets.forEach(target => {
+    const observeRevealTarget = target => {
+      if (target.classList.contains('scroll-reveal')) return;
       target.classList.add('scroll-reveal');
       revealObserver.observe(target);
+    };
+    revealTargets.forEach(observeRevealTarget);
+
+    document.querySelectorAll('.ranking-full-list').forEach(list => {
+      const observeRankingRows = () => {
+        [...list.querySelectorAll('.ranking-full-row:not(.scroll-reveal)')].forEach(row => {
+          const index = [...list.children].indexOf(row);
+          row.style.setProperty('--scroll-reveal-delay', `${Math.min(index, 5) * 45}ms`);
+          observeRevealTarget(row);
+        });
+      };
+      observeRankingRows();
+      new MutationObserver(observeRankingRows).observe(list, { childList: true });
     });
 
     const evolutionMarkup = document.getElementById('evolucaoChart');
