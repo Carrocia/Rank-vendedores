@@ -1140,6 +1140,7 @@
   }
 
   /* ---------- Evolução da Semana ---------- */
+  .evo-chart-hint { margin: -8px 0 12px; color: var(--text-muted); font-size: .72rem; line-height: 1.45; }
   .evo-chart-card {
     background: linear-gradient(135deg, var(--surface), var(--surface-hover));
     backdrop-filter: blur(14px); border: 1px solid var(--border); border-radius: var(--radius); padding: 26px;
@@ -1147,24 +1148,52 @@
   .evo-chart { position: relative; height: 220px; }
   .evo-plot { position: absolute; inset: 0 24px 30px 24px; }
   .evo-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .evo-plot svg { pointer-events: none; }
   .evo-line-path { stroke: var(--accent); }
-  html.scroll-motion-ready #publicEvolution .evo-chart-card:not(.is-chart-visible) .evo-line-path { stroke-dasharray: 1; stroke-dashoffset: 1; }
-  html.scroll-motion-ready #publicEvolution .evo-chart-card.is-chart-visible .evo-line-path { stroke-dasharray: 1; stroke-dashoffset: 0; transition: stroke-dashoffset 950ms cubic-bezier(.22,1,.36,1); }
-  html.scroll-motion-ready #publicEvolution .evo-chart-card:not(.is-chart-visible) .evo-point { opacity: 0; transform: translate(-50%,-50%) scale(.45); }
-  html.scroll-motion-ready #publicEvolution .evo-chart-card.is-chart-visible .evo-point { opacity: 1; transform: translate(-50%,-50%) scale(1); transition: opacity 260ms ease var(--evo-point-delay,0ms), transform 360ms cubic-bezier(.22,1,.36,1) var(--evo-point-delay,0ms); }
-  html.scroll-motion-ready #publicEvolution .evo-chart-card:not(.is-chart-visible) .evo-point-value { opacity: 0; transform: translate(-50%,-100%) translateY(5px); }
-  html.scroll-motion-ready #publicEvolution .evo-chart-card.is-chart-visible .evo-point-value { opacity: 1; transform: translate(-50%,-100%); transition: opacity 260ms ease var(--evo-point-delay,0ms), transform 360ms cubic-bezier(.22,1,.36,1) var(--evo-point-delay,0ms); }
-  html.scroll-motion-ready #publicEvolution .evo-chart-card:not(.is-chart-visible) .evo-point-label { opacity: 0; transform: translateX(-50%) translateY(4px); }
-  html.scroll-motion-ready #publicEvolution .evo-chart-card.is-chart-visible .evo-point-label { opacity: 1; transform: translateX(-50%); transition: opacity 240ms ease var(--evo-label-delay,240ms), transform 340ms cubic-bezier(.22,1,.36,1) var(--evo-label-delay,240ms); }
   .evo-point {
-    position: absolute; transform: translate(-50%, -50%);
-    width: 10px; height: 10px; border-radius: 50%;
-    background: var(--accent); border: 2px solid var(--bg);
-    box-shadow: 0 0 8px var(--accent-glow);
+    position: absolute; z-index: 2; display: grid; place-items: center;
+    width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%;
+    background: transparent; opacity: 0; pointer-events: none;
+    transform: translate(-50%, -50%); cursor: pointer;
+    transition: opacity 110ms linear;
+  }
+  .evo-point.is-evo-revealed { opacity: 1; pointer-events: auto; }
+  .evo-point-dot {
+    display: block; width: 10px; height: 10px; border: 2px solid var(--bg); border-radius: 50%;
+    background: var(--accent); box-shadow: 0 0 8px var(--accent-glow);
   }
   .evo-point-value {
-    position: absolute; transform: translate(-50%, -100%); margin-top: -10px;
+    position: absolute; left: 50%; bottom: calc(100% - 1px); transform: translate(-50%, -100%);
     font-size: 0.78rem; font-weight: 800; color: var(--heading-color); white-space: nowrap;
+    transition: opacity .12s ease;
+  }
+  .evo-point-tooltip {
+    position: absolute; z-index: 5; left: 50%; bottom: calc(100% + 2px);
+    display: grid; gap: 2px; min-width: 92px; padding: 7px 9px;
+    border: 1px solid var(--border); border-radius: 8px; background: var(--surface-solid);
+    color: var(--text); font-size: .66rem; line-height: 1.25; text-align: center;
+    box-shadow: 0 8px 22px rgba(0,0,0,.2); opacity: 0; pointer-events: none;
+    transform: translate(-50%, 4px); transition: opacity .12s ease, transform .12s ease;
+  }
+  .evo-point-tooltip b { color: var(--accent); text-transform: uppercase; letter-spacing: .04em; }
+  .evo-point:hover .evo-point-tooltip,
+  .evo-point:focus-visible .evo-point-tooltip,
+  .evo-point:focus .evo-point-tooltip { opacity: 1; transform: translate(-50%, 0); }
+  .evo-point:hover .evo-point-value,
+  .evo-point:focus-visible .evo-point-value,
+  .evo-point:focus .evo-point-value { opacity: 0; }
+  .evo-point:first-of-type .evo-point-tooltip { left: 0; transform: translate(0, 4px); }
+  .evo-point:first-of-type:hover .evo-point-tooltip,
+  .evo-point:first-of-type:focus-visible .evo-point-tooltip,
+  .evo-point:first-of-type:focus .evo-point-tooltip { transform: translate(0, 0); }
+  .evo-point:last-of-type .evo-point-tooltip { left: auto; right: 0; transform: translate(0, 4px); }
+  .evo-point:last-of-type:hover .evo-point-tooltip,
+  .evo-point:last-of-type:focus-visible .evo-point-tooltip,
+  .evo-point:last-of-type:focus .evo-point-tooltip { transform: translate(0, 0); }
+  .evo-point-label.is-future { opacity: .45; }
+  .evo-point-label.is-today { color: var(--accent); font-weight: 900; }
+  .evo-point-label.is-today span {
+    display: block; margin-top: 2px; font-size: .52rem; letter-spacing: .08em;
   }
   .evo-point-label {
     position: absolute; bottom: 0; transform: translateX(-50%);

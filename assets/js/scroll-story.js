@@ -40,6 +40,28 @@
     target.style.setProperty('--scroll-story-y', `${((1 - progress) * 20).toFixed(1)}px`);
   };
   const updateRevealProgress = () => revealProgressTargets.forEach(updateRevealTargetProgress);
+  const updateEvolutionDrawProgress = () => {
+    const section = document.getElementById('publicEvolution');
+    const plot = section?.querySelector('.evo-plot');
+    if (!plot) return;
+    let progress = 1;
+    if (!reduceMotion && root.classList.contains('scroll-motion-ready')) {
+      const card = section.querySelector('.evo-chart-card');
+      const top = card?.getBoundingClientRect().top ?? section.getBoundingClientRect().top;
+      const height = Math.max(1, window.innerHeight);
+      const startsAt = height * 0.92;
+      const completesAt = height * 0.32;
+      progress = clamp01((startsAt - top) / (startsAt - completesAt));
+    }
+    plot.dataset.evoProgress = progress.toFixed(3);
+    const endX = Number(plot.dataset.evoEndX) || 0;
+    plot.querySelector('#evoScrollMaskRect')?.setAttribute('width', (endX * progress).toFixed(2));
+    plot.querySelectorAll('.evo-point').forEach(point => {
+      const visible = progress >= (Number.parseFloat(point.style.getPropertyValue('--evo-day-position')) || 0);
+      point.classList.toggle('is-evo-revealed', visible);
+      point.tabIndex = visible ? 0 : -1;
+    });
+  };
 
   const activateChart = sectionId => {
     const section = document.getElementById(sectionId);
@@ -106,13 +128,17 @@
     const donut = document.getElementById('donutChart');
     const chartObserver = new MutationObserver(records => {
       const ids = new Set(records.map(record => record.target.id === 'donutChart' ? 'publicPlanSales' : 'publicEvolution'));
-      requestAnimationFrame(() => ids.forEach(activateChart));
+      requestAnimationFrame(() => {
+        ids.forEach(activateChart);
+        updateEvolutionDrawProgress();
+      });
     });
     if (evolutionMarkup) chartObserver.observe(evolutionMarkup, { childList: true, subtree: true });
     if (donut) chartObserver.observe(donut, { attributes: true, attributeFilter: ['style'] });
     activateChart('publicEvolution');
     activateChart('publicPlanSales');
   }
+  updateEvolutionDrawProgress();
 
   if (!nav || !sections.length) return;
 
@@ -126,6 +152,7 @@
       root.style.setProperty('--story-orb-shift', `${drift * 0.46}px`);
       updateRevealProgress();
     }
+    updateEvolutionDrawProgress();
     if (pageProgress) {
       const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
       const progress = maxScroll > 0 ? Math.min(1, Math.max(0, window.scrollY / maxScroll)) : 0;
