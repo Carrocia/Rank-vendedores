@@ -202,10 +202,11 @@
   .bg-fx .orb {
     position: absolute; border-radius: 50%; filter: blur(56px); opacity: 0.26;
   }
-  .bg-fx .orb-1 { width: 380px; height: 380px; background: var(--accent); top: -140px; left: -120px; }
+  .bg-fx .orb-1 { width: 380px; height: 380px; background: var(--accent); top: -140px; left: -120px; transform: translate3d(0, var(--story-orb-shift, 0px), 0); }
   .bg-fx .orb-2 { width: 350px; height: 350px; background: var(--accent2); bottom: -150px; right: -100px; }
   .bg-fx .grid {
     position: absolute; inset: 0;
+    transform: translate3d(0, var(--story-grid-shift, 0px), 0);
     background-image:
       linear-gradient(rgba(var(--accent-rgb),0.025) 1px, transparent 1px),
       linear-gradient(90deg, rgba(var(--accent-rgb),0.025) 1px, transparent 1px);
@@ -685,6 +686,7 @@
     .signal-rings span, .signal-bars span,
     .adm-report-card .coming::before, .mural-winner-pending .mural-photo-wrap::before,
     .toast, .skeleton-bar { animation: none !important; }
+    .bg-fx .orb-1, .bg-fx .grid { transform: none !important; }
     .podium-base, .goal-liquid,
     .week-bar-fill, .meta-filial-bar-fill, .theme-toggle-thumb { transition: none !important; }
   }

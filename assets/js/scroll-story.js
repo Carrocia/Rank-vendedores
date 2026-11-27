@@ -71,6 +71,11 @@
   let lastCurrentId = null;
   const updateCurrentSection = () => {
     updatePending = false;
+    if (!reduceMotion) {
+      const drift = Math.min(92, Math.max(0, window.scrollY * 0.018));
+      root.style.setProperty('--story-grid-shift', `${-drift}px`);
+      root.style.setProperty('--story-orb-shift', `${drift * 0.46}px`);
+    }
     if (pageProgress) {
       const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
       const progress = maxScroll > 0 ? Math.min(1, Math.max(0, window.scrollY / maxScroll)) : 0;
