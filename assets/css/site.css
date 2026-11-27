@@ -1154,17 +1154,15 @@
   .evo-scroll-mask-rect { transition: width 1350ms cubic-bezier(.22,1,.36,1); }
   html.scroll-motion-ready #publicEvolution .evo-chart-card:not(.is-chart-visible) .evo-scroll-mask-rect { width: 0; }
   html.scroll-motion-ready #publicEvolution .evo-chart-card.is-chart-visible .evo-scroll-mask-rect { width: var(--evo-mask-end); }
-  html.scroll-motion-ready #publicEvolution .evo-line-path {
-    stroke-dasharray: 1; stroke-dashoffset: 1;
-    transition: stroke-dashoffset 1350ms cubic-bezier(.22,1,.36,1);
-  }
-  html.scroll-motion-ready #publicEvolution .evo-chart-card.is-chart-visible .evo-line-path { stroke-dashoffset: 0; }
+  /* Reveal the path only with the moving mask. Combining dash drawing and a
+     mask caused visible gaps while both animations were at different offsets. */
+  html.scroll-motion-ready #publicEvolution .evo-line-path { stroke-dasharray: none; stroke-dashoffset: 0; }
   .evo-point {
     position: absolute; z-index: 2; display: grid; place-items: center;
     width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%;
     background: transparent; opacity: 1; pointer-events: auto;
     transform: translate(-50%, -50%); cursor: pointer;
-    transition: opacity 220ms ease, transform 280ms cubic-bezier(.22,1,.36,1);
+    transition: opacity 160ms ease, transform 180ms cubic-bezier(.22,1,.36,1);
   }
   html.scroll-motion-ready #publicEvolution .evo-chart-card:not(.is-chart-visible) .evo-point { opacity: 0; pointer-events: none; transform: translate(-50%, -50%) scale(.7); }
   html.scroll-motion-ready #publicEvolution .evo-chart-card.is-chart-visible .evo-point {

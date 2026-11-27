@@ -923,6 +923,7 @@ function renderEvolucaoChart(vendasPorDia) {
     yPct: padTop + plotH - ((Number(d.vendas) || 0) / max) * plotH,
     d
   }));
+  const ultimoIndiceAnimacao = Math.max(1, points.length - 1);
   const linePath = points.map((p, i) => (i === 0 ? 'M' : 'L') + p.xPct.toFixed(2) + ',' + p.yPct.toFixed(2)).join(' ');
   const areaPath = `${linePath} L${points[points.length - 1].xPct.toFixed(2)},${H} L${points[0].xPct.toFixed(2)},${H} Z`;
   const chart = document.getElementById('evolucaoChart');
@@ -930,7 +931,7 @@ function renderEvolucaoChart(vendasPorDia) {
   const progressoInicial = document.documentElement.classList.contains('scroll-motion-ready') && !chartCard?.classList.contains('is-chart-visible') ? 0 : 1;
   const ultimoXPct = points[points.length - 1]?.xPct || 0;
   const pointsHTML = points.map((p, index) => `
-    <button type="button" class="evo-point" tabindex="${progressoInicial ? 0 : -1}" style="left:${p.xPct}%; top:${p.yPct}%; --evo-point-delay:${Math.min(index, 6) * 90}ms" aria-label="${p.d.dia}: ${p.d.vendas} ${Number(p.d.vendas) === 1 ? 'venda' : 'vendas'}" title="${p.d.dia}: ${p.d.vendas} ${Number(p.d.vendas) === 1 ? 'venda' : 'vendas'}">
+    <button type="button" class="evo-point" tabindex="${progressoInicial ? 0 : -1}" style="left:${p.xPct}%; top:${p.yPct}%; --evo-point-delay:${Math.round(index / ultimoIndiceAnimacao * 1120)}ms" aria-label="${p.d.dia}: ${p.d.vendas} ${Number(p.d.vendas) === 1 ? 'venda' : 'vendas'}" title="${p.d.dia}: ${p.d.vendas} ${Number(p.d.vendas) === 1 ? 'venda' : 'vendas'}">
       <span class="evo-point-dot" aria-hidden="true"></span>
       <span class="evo-point-value" aria-hidden="true">${p.d.vendas}</span>
       <span class="evo-point-tooltip" aria-hidden="true"><b>${p.d.dia}</b><span>${p.d.vendas} ${Number(p.d.vendas) === 1 ? 'venda' : 'vendas'}</span></span>
@@ -955,7 +956,7 @@ function renderEvolucaoChart(vendasPorDia) {
           </mask>
         </defs>
         <path d="${areaPath}" fill="url(#evoAreaGrad)" mask="url(#evoScrollMask)" stroke="none"></path>
-        <path class="evo-line-path" pathLength="1" d="${linePath}" fill="none" mask="url(#evoScrollMask)" vector-effect="non-scaling-stroke" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
+        <path class="evo-line-path" d="${linePath}" fill="none" mask="url(#evoScrollMask)" vector-effect="non-scaling-stroke" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
       </svg>
       ${pointsHTML}
     </div>
