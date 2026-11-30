@@ -1753,6 +1753,382 @@ async function gerarRelatorioAnaliticoPDF(evt) {
   }
 }
 
+function chaveMesAnteriorAnalitica(chave) {
+  const [ano, mes] = String(chave).split('-').map(Number);
+  const anterior = new Date(ano, mes - 2, 1);
+  return chaveMesPeriodo({ ano: anterior.getFullYear(), mesNum: anterior.getMonth() + 1 });
+}
+
+function mapearResultadosGerenciais(contexto, opaRows = [], limiteDia = null) {
+  const cache = contexto?.cache || {};
+  const ranks = cache.ranksMensais || [];
+  const metas = cache.metas || [];
+  const metasRenovacao = cache.metasRenovacaoIndividual || [];
+  const renovacoes = cache.renovacoesMes || [];
+  const opa = new Map((opaRows || []).map(item => [String(item.vendedor_id), item]));
+  const idsComMovimento = new Set([
+    ...ranks.map(item => String(item.vendedor_id)),
+    ...(cache.vendasMes || []).map(item => String(item.vendedor_id)),
+    ...(cache.vendasOrigemMes || []).map(item => String(item.vendedor_id)),
+    renovacoes.map(item => String(item.vendedor_id)),
+    [...opa.keys()],
+  ].flat());
+  const vendedores = (contexto?.vendedores || []).filter(item => item.ativo !== false || idsComMovimento.has(String(item.id)));
+  const porId = (lista, id) => lista.find(item => String(item.vendedor_id) === String(id)) || {};
+  const antesDoLimite = data => limiteDia == null || Number(dataLocalStr(data).slice(8, 10)) <= limiteDia;
+
+  return vendedores.map(vendedor => {
+    const rank = porId(ranks, vendedor.id);
+    const metaVenda = porId(metas, vendedor.id);
+    const metaRenov = porId(metasRenovacao, vendedor.id);
+    const tipo = vendedor.tipo === 'externo' ? 'externo' : 'interno';
+    const vendasDiretas = (cache.vendasMes || []).filter(item => String(item.vendedor_id) === String(vendedor.id)
+      && antesDoLimite(item.data_venda)
+      && !(tipo === 'externo' && (item.fora_filial === true || isVendaRecebidaDeOutraFilial(item))));
+    const vendasOrigem = tipo === 'interno'
+      ? (cache.vendasOrigemMes || []).filter(item => String(item.vendedor_id) === String(vendedor.id)
+        && item.tipo === 'interno' && antesDoLimite(item.dia)) : [];
+    const quantidadeBruta = vendasDiretas.length + vendasOrigem.reduce((total, item) => total + Number(item.vendas || 0), 0);
+    const valorBruto = vendasDiretas.reduce((total, item) => total + Number(item.valor_total ?? item.valor_plano ?? item.valor ?? 0), 0)
+      + vendasOrigem.reduce((total, item) => total + Number(item.valor || 0), 0);
+    const vendas = limiteDia == null ? Number(rank.vendas ?? quantidadeBruta) : quantidadeBruta;
+    const valor = limiteDia == null ? Number(rank.valor_vendas ?? valorBruto) : valorBruto;
+    const registrosRenovacao = renovacoes.filter(item => String(item.vendedor_id) === String(vendedor.id));
+    const renovacoesVendedor = registrosRenovacao.reduce((total, item) => total + Number(item.quantidade || 0), 0);
+    const m3Vendas = tipo === 'externo' ? null : Number(rank.meta_vendas_m3 ?? metaVenda.meta_m3 ?? 0);
+    const m2Vendas = tipo === 'externo' ? null : Number(rank.meta_vendas_m2 ?? metaVenda.meta_m2 ?? 0);
+    const m1Vendas = Number(rank.meta_vendas ?? (tipo === 'externo' ? metaVenda.meta_vendas : metaVenda.meta_m1) ?? 0);
+    const m3Renov = tipo === 'interno' ? Number(rank.meta_renovacoes_m3 ?? metaRenov.meta_m3 ?? 0) : null;
+    const m2Renov = tipo === 'interno' ? Number(rank.meta_renovacoes_m2 ?? metaRenov.meta_m2 ?? 0) : null;
+    const m1Renov = tipo === 'interno' ? Number(rank.meta_renovacoes_m1 ?? metaRenov.meta_m1 ?? 0) : null;
+    const opaRegistro = tipo === 'interno' && vendedor.participa_ranking !== false ? opa.get(String(vendedor.id)) : null;
+    return {
+      id: String(vendedor.id), nome: `${vendedor.nome || 'Vendedor'}${vendedor.ativo === false ? ' (inativo)' : ''}`, tipo,
+      participaOpa: tipo === 'interno' && vendedor.participa_ranking !== false,
+      temBase: Boolean(rank.vendedor_id || vendasDiretas.length || vendasOrigem.length || registrosRenovacao.length || opaRegistro || Object.keys(metaVenda).length || Object.keys(metaRenov).length),
+      vendas, valor, ticket: vendas > 0 ? valor / vendas : 0,
+      metasVendas: { m3: m3Vendas, m2: m2Vendas, m1: m1Vendas },
+      renovacoes: renovacoesVendedor,
+      metasRenov: { m3: m3Renov, m2: m2Renov, m1: m1Renov },
+      opa: opaRegistro ? {
+        iniciados: Number(opaRegistro.iniciados || 0),
+        encerrados: Number(opaRegistro.encerrados || 0),
+        transferidos: Number(opaRegistro.transferidos || 0),
+        total: Number(opaRegistro.encerrados || 0) + Number(opaRegistro.transferidos || 0),
+        nota: opaRegistro.nota_atendimento == null ? null : Number(opaRegistro.nota_atendimento),
+      } : null,
+    };
+  }).sort((a, b) => a.tipo.localeCompare(b.tipo) || a.nome.localeCompare(b.nome, 'pt-BR'));
+}
+
+async function carregarOpaGerencial(mes, ano) {
+  const { data, error } = await window._supabase.from('opa_resultados_mensais')
+    .select('vendedor_id,iniciados,encerrados,transferidos,nota_atendimento')
+    .eq('filial_id', Number(window.FILIAL_ATUAL_ID)).eq('mes', Number(mes)).eq('ano', Number(ano));
+  if (error) throw new Error(`Não foi possível carregar os resultados do Opa: ${error.message}`);
+  return data || [];
+}
+
+async function carregarRenovacoesGerencial(mes, ano) {
+  const { data, error } = await window._supabase.from('renovacoes_mensais')
+    .select('vendedor_id,quantidade')
+    .eq('filial_id', Number(window.FILIAL_ATUAL_ID)).eq('mes', Number(mes)).eq('ano', Number(ano));
+  if (error) throw new Error(`Não foi possível carregar as renovações do período: ${error.message}`);
+  return data || [];
+}
+
+async function consultarFechamentoGerencial(mes, ano) {
+  const { data, error } = await window._supabase.from('ranks_carreira_periodos_fechados')
+    .select('filial_id').eq('filial_id', Number(window.FILIAL_ATUAL_ID))
+    .eq('mes', Number(mes)).eq('ano', Number(ano)).maybeSingle();
+  if (error) throw new Error(`Não foi possível confirmar o fechamento do mês: ${error.message}`);
+  return Boolean(data);
+}
+
+async function gerarRelatorioGerencialRegionalPDF(evt) {
+  const botao = evt?.currentTarget || document.getElementById('an-gerencial-pdf-btn');
+  const seletor = document.getElementById('an-period-select');
+  if (!botao || !seletor?.value) { showToast('Selecione o mês do relatório primeiro.', 'warning'); return; }
+  const original = botao.textContent;
+  botao.disabled = true;
+  botao.textContent = 'Preparando relatório…';
+  try {
+    if (!window.ADMIN_AUTENTICADO || !window.FILIAL_ATUAL_ID) throw new Error('Entre no painel de uma regional para gerar este relatório.');
+    if (typeof window.jspdf === 'undefined' || !window.jspdf.jsPDF) await carregarLibsAdmin();
+    if (typeof window.jspdf === 'undefined' || !window.jspdf.jsPDF) throw new Error('A biblioteca de PDF não carregou. Tente novamente.');
+
+    const chave = seletor.value;
+    const periodo = periodoMesPorChave(chave);
+    const chaveAnterior = chaveMesAnteriorAnalitica(chave);
+    const [anoAnterior, mesAnterior] = chaveAnterior.split('-').map(Number);
+    const mesMinimo = seletor.min || '2026-10';
+    const podeCompararMesAnterior = chaveAnterior >= mesMinimo;
+    const [contexto, anterior, fechado, anteriorFechado] = await Promise.all([
+      carregarContextoPeriodoHistorico(chave),
+      podeCompararMesAnterior ? carregarContextoPeriodoHistorico(chaveAnterior) : Promise.resolve(null),
+      consultarFechamentoGerencial(periodo.mesNum, periodo.ano),
+      podeCompararMesAnterior
+        ? (() => { const [ano, mes] = chaveAnterior.split('-').map(Number); return consultarFechamentoGerencial(mes, ano); })()
+        : Promise.resolve(false),
+    ]);
+    const { data: vendedoresRegionais, error: erroVendedoresRegionais } = await window._supabase.from('vendedores')
+      .select('id,nome,tipo,filial_id,ativo,participa_ranking').eq('filial_id', Number(window.FILIAL_ATUAL_ID)).order('nome');
+    if (erroVendedoresRegionais) throw new Error(`Não foi possível carregar o quadro de vendedores desta regional: ${erroVendedoresRegionais.message}`);
+    const vendedoresDaRegional = vendedoresRegionais || [];
+    const idsVendedoresRegionais = vendedoresDaRegional.map(item => item.id);
+    const carregarMetasHistoricasGerenciais = async (contextoAlvo, mes, ano) => {
+      if (!contextoAlvo) return null;
+      const [metasVendedor, metasRenovacaoVendedor] = await Promise.all([
+        loadMetas(mes, ano, idsVendedoresRegionais),
+        loadMetasRenovacaoIndividual(mes, ano, idsVendedoresRegionais),
+      ]);
+      return {
+        ...contextoAlvo,
+        vendedores: vendedoresDaRegional,
+        cache: { ...contextoAlvo.cache, metas: metasVendedor || [], metasRenovacaoIndividual: metasRenovacaoVendedor || [] },
+      };
+    };
+    const [contextoComRoster, anteriorComRoster] = await Promise.all([
+      carregarMetasHistoricasGerenciais(contexto, periodo.mesNum, periodo.ano),
+      anterior ? carregarMetasHistoricasGerenciais(anterior, mesAnterior, anoAnterior) : Promise.resolve(null),
+    ]);
+    const [opaAtual, opaAnterior, renovacoesAtual, renovacoesAnterior] = await Promise.all([
+      carregarOpaGerencial(periodo.mesNum, periodo.ano),
+      podeCompararMesAnterior ? carregarOpaGerencial(mesAnterior, anoAnterior) : Promise.resolve([]),
+      carregarRenovacoesGerencial(periodo.mesNum, periodo.ano),
+      podeCompararMesAnterior ? carregarRenovacoesGerencial(mesAnterior, anoAnterior) : Promise.resolve(null),
+    ]);
+    contextoComRoster.cache.renovacoesMes = renovacoesAtual;
+    if (anteriorComRoster && renovacoesAnterior) anteriorComRoster.cache.renovacoesMes = renovacoesAnterior;
+    const agoraManaus = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Manaus', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).formatToParts(new Date());
+    const parte = nome => Number(agoraManaus.find(item => item.type === nome)?.value || 0);
+    const chaveAtualManaus = `${parte('year')}-${String(parte('month')).padStart(2, '0')}`;
+    const mesVigente = chave === chaveAtualManaus;
+    const diaCorte = parte('day');
+    const comparaMesmoTrecho = !fechado && mesVigente && Boolean(anterior);
+    const ultimoDiaMesAnterior = new Date(anoAnterior, mesAnterior, 0).getDate();
+    const diaCorteComparacao = comparaMesmoTrecho ? Math.min(diaCorte, ultimoDiaMesAnterior) : null;
+    const comparativoFechado = fechado && anteriorFechado && Boolean(anterior);
+    const modoComparacao = comparaMesmoTrecho ? 'mesmo trecho do mês anterior' : comparativoFechado ? 'mês fechado anterior' : '';
+    const vendedoresAtuais = mapearResultadosGerenciais(contextoComRoster, opaAtual, diaCorteComparacao);
+    const vendedoresAnteriores = anteriorComRoster
+      ? mapearResultadosGerenciais(anteriorComRoster, opaAnterior, diaCorteComparacao)
+      : [];
+    const mapaAnterior = new Map(vendedoresAnteriores.filter(item => item.temBase).map(item => [item.id, item]));
+    const vendedores = vendedoresAtuais.map(item => ({ ...item, anterior: mapaAnterior.get(item.id) || null }));
+    const soma = (lista, chaveValor) => lista.reduce((total, item) => total + Number(item[chaveValor] || 0), 0);
+    const totais = {
+      vendas: soma(vendedoresAtuais, 'vendas'),
+      valor: soma(vendedoresAtuais, 'valor'),
+      renovacoes: soma(vendedoresAtuais, 'renovacoes'),
+    };
+    const idsOpaParticipantes = new Set(vendedoresAtuais.filter(item => item.participaOpa).map(item => item.id));
+    const opaAtualParticipantes = opaAtual.filter(item => idsOpaParticipantes.has(String(item.vendedor_id)));
+    const idsOpaAnterior = new Set(vendedoresAnteriores.filter(item => item.participaOpa).map(item => item.id));
+    const opaAnteriorParticipantes = opaAnterior.filter(item => idsOpaAnterior.has(String(item.vendedor_id)));
+    const totalOpa = opaAtualParticipantes.reduce((total, item) => total + Number(item.encerrados || 0) + Number(item.transferidos || 0), 0);
+    const encerradosOpa = opaAtualParticipantes.reduce((total, item) => total + Number(item.encerrados || 0), 0);
+    const transferidosOpa = opaAtualParticipantes.reduce((total, item) => total + Number(item.transferidos || 0), 0);
+    const iniciadosOpa = opaAtualParticipantes.reduce((total, item) => total + Number(item.iniciados || 0), 0);
+    const notasOpa = opaAtualParticipantes.map(item => item.nota_atendimento).filter(valor => valor != null && Number.isFinite(Number(valor))).map(Number);
+    const notaOpaMedia = notasOpa.length ? notasOpa.reduce((total, valor) => total + valor, 0) / notasOpa.length : null;
+    const metaGlobalVendas = contexto.cache.metasFilial || {};
+    const metaGlobalRenov = contexto.cache.metasRenovacaoFilial || {
+      meta_m3: contexto.cache.metasRenovCancel?.renovacoes_m3,
+      meta_m2: contexto.cache.metasRenovCancel?.renovacoes_m2,
+      meta_m1: contexto.cache.metasRenovCancel?.renovacoes_m1,
+    };
+    const cancelamentos = contexto.cache.metasRenovCancel?.cancelamentos_atual == null
+      ? null : Number(contexto.cache.metasRenovCancel.cancelamentos_atual);
+    const metasCancelamento = contexto.cache.metasRenovCancel || {};
+
+    const variacao = (atual, base) => {
+      if (base == null) return '—';
+      const diferenca = Number(atual || 0) - Number(base || 0);
+      const pct = Number(base) > 0 ? `${Math.round(diferenca / Number(base) * 100)}%` : diferenca > 0 ? 'novo' : '0%';
+      return `${diferenca > 0 ? '+' : ''}${diferenca} · ${pct}`;
+    };
+    const fInt = valor => Number(valor || 0).toLocaleString('pt-BR');
+    const fMoney = valor => `R$ ${Number(valor || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const fMeta = valor => Number(valor) > 0 ? fInt(valor) : '—';
+    const mediaTicket = totais.vendas > 0 ? totais.valor / totais.vendas : 0;
+    const vendasAnteriorTotal = vendedoresAnteriores.length ? soma(vendedoresAnteriores, 'vendas') : null;
+    const valorAnteriorTotal = vendedoresAnteriores.length ? soma(vendedoresAnteriores, 'valor') : null;
+    const renovAnteriorTotal = comparativoFechado && anterior
+      ? soma(vendedoresAnteriores, 'renovacoes') : null;
+    const totalOpaAnterior = comparativoFechado
+      ? opaAnteriorParticipantes.reduce((total, item) => total + Number(item.encerrados || 0) + Number(item.transferidos || 0), 0) : null;
+    const nomeMes = periodo.mesNome.charAt(0).toLocaleUpperCase('pt-BR') + periodo.mesNome.slice(1);
+    const nomeMesAnterior = anterior?.mes?.mesNome || new Date(anoAnterior, mesAnterior - 1, 1).toLocaleDateString('pt-BR', { month: 'long' });
+    const filial = window.FILIAL_ATUAL?.nome || 'Regional selecionada';
+    const statusPeriodo = fechado ? 'MÊS FECHADO' : mesVigente ? 'PRÉVIA · MÊS EM ANDAMENTO' : 'AGUARDANDO CONSOLIDAÇÃO';
+
+    const deltas = modoComparacao ? vendedores.map(item => ({
+      ...item, deltaVendas: item.vendas - Number(item.anterior?.vendas || 0),
+      deltaPct: Number(item.anterior?.vendas || 0) > 0 ? (item.vendas - Number(item.anterior.vendas)) / Number(item.anterior.vendas) : null,
+    })) : [];
+    const quedas = deltas.filter(item => item.anterior && Number(item.anterior.vendas) >= 5 && item.deltaPct <= -.15)
+      .sort((a, b) => a.deltaPct - b.deltaPct).slice(0, 4);
+    const altas = deltas.filter(item => item.anterior && Number(item.anterior.vendas) >= 5 && item.deltaPct >= .15)
+      .sort((a, b) => b.deltaVendas - a.deltaVendas).slice(0, 4);
+    const abaixoM3 = fechado ? vendedores.filter(item => Number(item.metasVendas.m3 || 0) > 0 && item.vendas < Number(item.metasVendas.m3))
+      .sort((a, b) => (Number(b.metasVendas.m3) - b.vendas) - (Number(a.metasVendas.m3) - a.vendas)).slice(0, 4) : [];
+
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+    if (typeof doc.autoTable !== 'function') throw new Error('A tabela do PDF não carregou. Tente novamente.');
+    const azul = [15, 67, 105], ciano = [18, 174, 210], tinta = [30, 47, 65], muted = [100, 117, 134], linha = [216, 227, 235], fundo = [243, 248, 251], verde = [34, 133, 101], vermelho = [182, 69, 77];
+    const desenharCabecalho = (titulo, subtitulo) => {
+      doc.setFillColor(...ciano); doc.rect(0, 0, 297, 3, 'F');
+      doc.setFillColor(...azul); doc.rect(0, 3, 297, 25, 'F');
+      const logo = document.querySelector('.header-logo .logo-dark')?.src;
+      if (logo) { try { doc.addImage(logo, 'PNG', 13, 5, 27, 19); } catch (error) { console.warn('[relatorio gerencial] logo indisponível:', error); } }
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(220, 238, 248);
+      doc.text(`RELATÓRIO GERENCIAL REGIONAL · ${String(filial).toLocaleUpperCase('pt-BR')}`, 47, 11);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor(255, 255, 255); doc.text(titulo, 47, 21);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...muted); doc.text(subtitulo, 14, 36);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(7); doc.setTextColor(...(fechado ? verde : [163, 112, 34])); doc.text(statusPeriodo, 283, 36, { align: 'right' });
+      doc.setDrawColor(...linha); doc.line(14, 40, 283, 40);
+    };
+    const fmtMetricDelta = (atual, anteriorValor, dinheiro = false) => {
+      if (!modoComparacao || anteriorValor == null) return 'Comparativo indisponível';
+      if (!dinheiro) return variacao(atual, anteriorValor);
+      const diferenca = Number(atual || 0) - Number(anteriorValor || 0);
+      const percentual = Number(anteriorValor) > 0 ? Math.round(diferenca / Number(anteriorValor) * 100) : diferenca > 0 ? 'novo' : '0%';
+      return `${diferenca > 0 ? '+' : ''}${fMoney(diferenca)} · ${percentual}${typeof percentual === 'number' ? '%' : ''}`;
+    };
+
+    desenharCabecalho('Desempenho da equipe', `${nomeMes} de ${periodo.ano} · comparação: ${modoComparacao || 'sem base anterior consolidada'}`);
+    const kpis = [
+      ['VENDAS DA EQUIPE', fInt(totais.vendas), fmtMetricDelta(totais.vendas, vendasAnteriorTotal)],
+      ['VALOR VENDIDO', fMoney(totais.valor), fmtMetricDelta(totais.valor, valorAnteriorTotal, true)],
+      ['TICKET MÉDIO', fMoney(mediaTicket), modoComparacao && vendasAnteriorTotal > 0 ? `Anterior: ${fMoney(valorAnteriorTotal / vendasAnteriorTotal)}` : 'Média da equipe'],
+      ['RENOVAÇÕES', fInt(totais.renovacoes), renovAnteriorTotal == null ? 'Comparativo após fechamento' : fmtMetricDelta(totais.renovacoes, renovAnteriorTotal)],
+      ['ATENDIMENTOS OPA', fInt(totalOpa), notaOpaMedia == null
+        ? `${fInt(iniciadosOpa)} iniciados · nota sem lançamento`
+        : `${comparativoFechado && totalOpaAnterior != null ? `Δ ${variacao(totalOpa, totalOpaAnterior)} · ` : ''}nota média ${notaOpaMedia.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`],
+    ];
+    const kpiY = 45, kpiGap = 4, kpiW = (269 - kpiGap * 4) / 5, kpiH = 27;
+    kpis.forEach(([label, valor, nota], index) => {
+      const x = 14 + index * (kpiW + kpiGap);
+      doc.setFillColor(...fundo); doc.setDrawColor(...linha); doc.roundedRect(x, kpiY, kpiW, kpiH, 2, 2, 'FD');
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(6); doc.setTextColor(...muted); doc.text(label, x + 4, kpiY + 6);
+      doc.setFontSize(11); doc.setTextColor(...azul); doc.text(valor, x + 4, kpiY + 15);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(5.7); doc.setTextColor(...muted);
+      doc.text(doc.splitTextToSize(nota, kpiW - 8).slice(0, 2), x + 4, kpiY + 21);
+    });
+
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...azul); doc.text('Metas da regional', 14, 81);
+    const metasVendasRegional = metaGlobalVendas;
+    const metasRenovacaoRegional = metaGlobalRenov;
+    doc.autoTable({ startY: 84, theme: 'grid',
+      head: [['Indicador regional', 'Realizado', 'M3', 'M2', 'M1 · meta principal', 'Leitura']],
+      body: [
+        ['Vendas novas', `${fInt(totais.vendas)} vendas`, fMeta(metasVendasRegional.mensal_m3), fMeta(metasVendasRegional.mensal_m2), fMeta(metasVendasRegional.mensal_m1), Number(metasVendasRegional.mensal_m1) > 0 ? `${Math.round(totais.vendas / Number(metasVendasRegional.mensal_m1) * 100)}% da M1` : 'Meta não cadastrada'],
+        ['Renovações', `${fInt(totais.renovacoes)} renovações`, fMeta(metasRenovacaoRegional.meta_m3), fMeta(metasRenovacaoRegional.meta_m2), fMeta(metasRenovacaoRegional.meta_m1), Number(metasRenovacaoRegional.meta_m1) > 0 ? `${Math.round(totais.renovacoes / Number(metasRenovacaoRegional.meta_m1) * 100)}% da M1` : 'Meta não cadastrada'],
+        ['Cancelamentos', cancelamentos == null ? 'Não informado' : `${fInt(cancelamentos)} registrados`, fMeta(metasCancelamento.cancelamentos_m3), fMeta(metasCancelamento.cancelamentos_m2), fMeta(metasCancelamento.cancelamentos_m1), 'Limite · menor é melhor'],
+      ],
+      margin: { left: 14, right: 14 }, styles: { fontSize: 7, cellPadding: 2.2, textColor: tinta, valign: 'middle' },
+      headStyles: { fillColor: azul, textColor: [255, 255, 255] }, alternateRowStyles: { fillColor: fundo },
+      columnStyles: { 0: { cellWidth: 43 }, 1: { cellWidth: 39 }, 2: { cellWidth: 28 }, 3: { cellWidth: 28 }, 4: { cellWidth: 44 }, 5: { cellWidth: 87 } },
+    });
+    let y = doc.lastAutoTable.finalY + 9;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...azul); doc.text('Leitura do período', 14, y);
+    y += 3;
+    const listaQuedas = quedas.length
+      ? quedas.map(item => `${item.nome}: ${fInt(item.vendas)} vendas (${variacao(item.vendas, item.anterior.vendas)}).`)
+      : modoComparacao ? ['Nenhuma queda de 15% ou mais entre vendedores com pelo menos 5 vendas na base comparada.'] : ['A comparação individual será exibida após o fechamento do mês; no período aberto, vendas são comparadas pelo mesmo número de dias.'];
+    const listaAltas = altas.length
+      ? altas.map(item => `${item.nome}: ${fInt(item.vendas)} vendas (${variacao(item.vendas, item.anterior.vendas)}).`)
+      : modoComparacao ? ['Nenhuma alta de 15% ou mais entre vendedores com pelo menos 5 vendas na base comparada.'] : ['Renovações e Opa são indicadores mensais e não recebem variação enquanto o mês estiver aberto.'];
+    const listaMeta = abaixoM3.length
+      ? abaixoM3.map(item => `${item.nome}: faltaram ${fInt(Number(item.metasVendas.m3) - item.vendas)} vendas para a meta individual M3.`)
+      : fechado ? ['Todos atingiram a meta M3 individual ou não havia meta M3 configurada.'] : ['No mês em andamento, as metas são mostradas como progresso, sem classificar o resultado como queda.'];
+    const linhasLeitura = Math.max(listaQuedas.length, listaAltas.length, listaMeta.length);
+    doc.autoTable({ startY: y, theme: 'grid', head: [['Quedas para acompanhar', 'Evoluções', 'Meta individual M3']],
+      body: Array.from({ length: linhasLeitura }, (_, index) => [listaQuedas[index] || '', listaAltas[index] || '', listaMeta[index] || '']),
+      margin: { left: 14, right: 14 }, styles: { fontSize: 6.4, cellPadding: 2, textColor: tinta, overflow: 'linebreak', valign: 'top' },
+      headStyles: { fillColor: [37, 54, 71], textColor: [255, 255, 255] },
+      columnStyles: { 0: { cellWidth: 89 }, 1: { cellWidth: 89 }, 2: { cellWidth: 91 } },
+    });
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(6); doc.setTextColor(...muted);
+    const rodapeComparacao = comparaMesmoTrecho
+      ? `Vendas comparam os dias 1–${diaCorteComparacao} deste mês e de ${nomeMesAnterior}, usando o mesmo número de dias. Renovações e Opa são mensais e não são comparados antes do fechamento.`
+      : comparativoFechado ? `${nomeMes} compara com ${nomeMesAnterior}, ambos fechados.`
+      : 'Sem comparação fechada disponível para o período selecionado. As metas registradas permanecem separadas do realizado.';
+    doc.text(rodapeComparacao, 14, 201);
+
+    doc.addPage();
+    desenharCabecalho('Desempenho por vendedor', `${nomeMes} de ${periodo.ano} · metas individuais e diferença em relação ao período anterior`);
+    const dadosTabela = lista => lista.map(item => {
+      const metaV = item.tipo === 'externo'
+        ? (item.metasVendas.m1 > 0 ? `Meta ${fInt(item.metasVendas.m1)}` : 'Sem meta')
+        : `M3 ${fMeta(item.metasVendas.m3)} · M2 ${fMeta(item.metasVendas.m2)} · M1 ${fMeta(item.metasVendas.m1)}`;
+      const metaR = item.tipo !== 'interno' ? '—'
+        : item.metasRenov.m1 > 0 ? `M3 ${fMeta(item.metasRenov.m3)} · M2 ${fMeta(item.metasRenov.m2)} · M1 ${fMeta(item.metasRenov.m1)}` : 'Sem meta individual';
+      const deltaVenda = modoComparacao && item.anterior ? variacao(item.vendas, item.anterior.vendas) : '—';
+      const deltaValor = modoComparacao && item.anterior
+        ? fmtMetricDelta(item.valor, item.anterior.valor, true) : '—';
+      const deltaRenov = comparativoFechado && item.anterior && item.renovacoes != null
+        ? `${fInt(item.renovacoes)} · ${variacao(item.renovacoes, item.anterior.renovacoes || 0)}`
+        : item.renovacoes == null ? '—' : `${fInt(item.renovacoes)} · sem comparativo`;
+      return [item.nome, item.tipo === 'externo' ? 'Externo' : 'Interno', fInt(item.vendas), modoComparacao && item.anterior ? fInt(item.anterior.vendas) : '—', deltaVenda, fMoney(item.valor), deltaValor, metaV, deltaRenov, metaR, fMoney(item.ticket)];
+    });
+    const addTabelaVendedores = (titulo, lista) => {
+      if (!lista.length) return;
+      if (y > 150) { doc.addPage(); desenharCabecalho(titulo, `${nomeMes} de ${periodo.ano} · continuação do relatório regional`); y = 47; }
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...azul); doc.text(titulo, 14, y);
+      doc.autoTable({ startY: y + 3, theme: 'striped', head: [['Vendedor', 'Tipo', 'Vendas', 'Mês ant.', 'Δ vendas', 'Valor atual', 'Δ valor', 'Metas vendas', 'Renov. · Δ', 'Meta renovação', 'Ticket']],
+      body: dadosTabela(lista), margin: { left: 14, right: 14, top: 43, bottom: 14 },
+        styles: { fontSize: 6.2, cellPadding: 1.8, textColor: tinta, overflow: 'linebreak', valign: 'middle' },
+        headStyles: { fillColor: azul, textColor: [255, 255, 255], fontSize: 6 }, alternateRowStyles: { fillColor: fundo },
+        columnStyles: { 0: { cellWidth: 34 }, 1: { cellWidth: 13 }, 2: { cellWidth: 13, halign: 'right' }, 3: { cellWidth: 14, halign: 'right' }, 4: { cellWidth: 19 }, 5: { cellWidth: 23, halign: 'right' }, 6: { cellWidth: 28 }, 7: { cellWidth: 34 }, 8: { cellWidth: 25 }, 9: { cellWidth: 34 }, 10: { cellWidth: 27, halign: 'right' } },
+        willDrawPage: data => { if (data.pageNumber > 1) desenharCabecalho(titulo, `${nomeMes} de ${periodo.ano} · continuação do relatório regional`); },
+      });
+      y = doc.lastAutoTable.finalY + 8;
+    };
+    y = 48;
+    addTabelaVendedores('Vendedores internos', vendedores.filter(item => item.tipo === 'interno'));
+    addTabelaVendedores('Vendedores externos', vendedores.filter(item => item.tipo === 'externo'));
+
+    const participantesOpa = vendedores.filter(item => item.participaOpa);
+    if (participantesOpa.length) {
+      if (y > 150) { doc.addPage(); desenharCabecalho('Atendimento Opa', `${nomeMes} de ${periodo.ano} · apenas colaboradores internos participantes`); y = 48; }
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...azul); doc.text('Atendimento Opa por colaborador', 14, y);
+      doc.autoTable({ startY: y + 3, theme: 'striped', head: [['Colaborador interno', 'Iniciados', 'Encerrados', 'Transferidos', 'Total atual', 'Total ant.', 'Δ total', 'Nota Opa']],
+        body: participantesOpa.map(item => [item.nome, item.opa ? fInt(item.opa.iniciados) : 'Sem lançamento', item.opa ? fInt(item.opa.encerrados) : '—', item.opa ? fInt(item.opa.transferidos) : '—', item.opa ? fInt(item.opa.total) : '—', comparativoFechado && item.anterior?.opa ? fInt(item.anterior.opa.total) : '—', comparativoFechado && item.opa && item.anterior?.opa ? variacao(item.opa.total, item.anterior.opa.total) : '—', item.opa?.nota == null ? '—' : Number(item.opa.nota).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })]),
+        margin: { left: 14, right: 14, top: 43, bottom: 14 }, styles: { fontSize: 7, cellPadding: 2.2, textColor: tinta },
+        headStyles: { fillColor: azul, textColor: [255, 255, 255] }, alternateRowStyles: { fillColor: fundo },
+        columnStyles: { 0: { cellWidth: 56 }, 1: { cellWidth: 26, halign: 'right' }, 2: { cellWidth: 27, halign: 'right' }, 3: { cellWidth: 27, halign: 'right' }, 4: { cellWidth: 31, halign: 'right' }, 5: { cellWidth: 31, halign: 'right' }, 6: { cellWidth: 33, halign: 'right' }, 7: { cellWidth: 31, halign: 'right' } },
+        willDrawPage: data => { if (data.pageNumber > 1) desenharCabecalho('Atendimento Opa', `${nomeMes} de ${periodo.ano} · continuação dos resultados mensais`); },
+      });
+      y = doc.lastAutoTable.finalY + 5;
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(6.2); doc.setTextColor(...muted);
+      doc.text('Total contabilizado = encerrados + transferidos. Iniciados são exibidos separadamente; nota Opa é a média informada para cada colaborador.', 14, Math.min(y, 199));
+    }
+
+    const totalPaginas = doc.internal.getNumberOfPages();
+    for (let pagina = 1; pagina <= totalPaginas; pagina++) {
+      doc.setPage(pagina); doc.setDrawColor(...linha); doc.line(14, 203, 283, 203);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(6); doc.setTextColor(...muted);
+      doc.text(`UNI INTERNET · ${statusPeriodo} · ${filial} · ${nomeMes} ${periodo.ano}`, 14, 207);
+      doc.text(`${pagina} / ${totalPaginas}`, 283, 207, { align: 'right' });
+    }
+    const seguro = String(filial).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '');
+    const prefixo = fechado ? 'Relatorio_Gerencial_Regional' : 'Previa_Gerencial_Regional';
+    doc.save(`${prefixo}_${seguro}_${periodo.ano}-${String(periodo.mesNum).padStart(2, '0')}.pdf`);
+    showToast(fechado ? 'Relatório gerencial regional gerado.' : 'Prévia gerencial regional gerada; os dados podem mudar até a consolidação.', 'success');
+  } catch (error) {
+    console.error('[gerarRelatorioGerencialRegionalPDF]', error);
+    showToast(error.message || 'Não foi possível gerar o relatório gerencial regional.', 'error');
+  } finally {
+    botao.disabled = false;
+    botao.textContent = original;
+  }
+}
+
 async function gerarFichaAnalitica(evt) {
   const selecionado = obterPerfilAnaliticoSelecionado();
   if (!selecionado) { showToast('Selecione um colaborador antes de gerar a ficha.', 'warning'); return; }

@@ -31,7 +31,7 @@
 <!-- Bibliotecas de exportação (Excel, PDF e imagem): carregadas sob demanda quando o painel ADM abre — ver carregarLibsAdmin() -->
 <link rel="stylesheet" href="assets/css/site.css?v=20261130-santa-opacity-v20">
 
-  <link rel="stylesheet" id="adm-styles" href="assets/css/admin.css?v=20261126-admin-section-motion-v1">
+  <link rel="stylesheet" id="adm-styles" href="assets/css/admin.css?v=20261130-regional-manager-pdf-v1">
 
 <!-- ═══════════════════════════════════════════════════════════════
      CARD "PAINEL DE DESEMPENHO" — visual só, gerado pelo ADM (botão
@@ -361,7 +361,7 @@
   <script src="assets/js/supabase-admin.js?v=20261117-regional-seller-management-v1"></script>
   <script src="assets/js/admin-reports.js?v=20261108-split-v2"></script>
   <script src="assets/js/admin-sales.js?v=20261117-regional-seller-management-v1"></script>
-  <script src="assets/js/admin-analytics.js?v=20261117-pdf-opa-summary-v2"></script>
+  <script src="assets/js/admin-analytics.js?v=20261130-regional-manager-pdf-v1"></script>
   <script src="assets/js/admin-operations.js?v=20261108-pending-counts-v1"></script>
   <script src="assets/js/admin-opa.js?v=20261109-opa-summary-v5"></script>
   <script src="assets/js/admin-celebrations.js?v=20261108-month-picker-v1"></script>
@@ -1028,7 +1028,7 @@
         <!-- ── ANALÍTICA INDIVIDUAL ──────────────────────────── -->
         <section class="adm-section" id="sec-analitica">
           <div class="adm-section-title"><span class="adm-title-icon"><svg class="adm-icon" aria-hidden="true"><use href="#adm-icon-chart"/></svg></span>Analítica de desempenho</div>
-          <p class="adm-page-lead">Veja a equipe como uma guilda em evolução: acompanhe os ranks do mês, abra cada perfil para explorar os atributos e gere uma ficha para compartilhar.</p>
+          <p class="adm-page-lead">Acompanhe a evolução da equipe e abra cada perfil para explorar o desempenho individual. Gere também um PDF gerencial da regional com resultados e comparação mensal.</p>
           <div class="an-roster-heading">
             <div><span class="adm-card-eyebrow">EQUIPE DA FILIAL</span><h2>Escolha um personagem</h2><p>Selecione um colaborador para abrir o perfil completo.</p></div>
             <label class="an-search"><span class="sr-only">Buscar colaborador</span><span class="an-search-icon" aria-hidden="true">⌕</span><input id="an-busca" type="search" placeholder="Buscar pelo nome…" autocomplete="off"></label>
@@ -1036,6 +1036,7 @@
           <div class="an-controls adm-form-card">
             <select id="an-vendedor-select" class="an-hidden-select" aria-hidden="true" tabindex="-1"><option value="">Selecione um colaborador</option></select>
             <div class="an-period-block"><label class="adm-card-eyebrow" for="an-period-select">PERÍODO ANALISADO</label><input id="an-period-select" class="an-period-select" type="month" min="2026-10" aria-label="Selecionar mês da análise" onchange="alterarPeriodoAnalitica(this.value)"><div class="an-period" id="an-periodo" aria-live="polite">—</div></div>
+            <div class="an-report-action"><button type="button" class="adm-btn adm-btn-secondary" id="an-gerencial-pdf-btn" onclick="gerarRelatorioGerencialRegionalPDF(event)">Relatório gerencial da regional</button><small>PDF · mês selecionado e comparação</small></div>
             <div class="an-roster-summary" id="an-roster-summary" aria-live="polite">Carregando equipe…</div>
           </div>
           <div class="an-roster-grid" id="an-roster-grid" aria-live="polite"></div>

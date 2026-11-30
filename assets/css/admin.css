@@ -417,6 +417,8 @@ body.adm-modal-open { overflow: hidden; }
 .an-period-select:focus { border-color:var(--accent); outline:2px solid rgba(var(--accent-rgb),.16); }
 .an-period { color:var(--heading-color); font-size:.94rem; font-weight:700; text-transform:capitalize; }
 .an-roster-summary { color:var(--text-muted); font-size:.82rem; text-align:right; }
+.an-report-action { display:flex; flex-direction:column; align-items:flex-start; gap:4px; }
+.an-report-action small { color:var(--text-muted); font-size:.68rem; }
 .an-roster-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:14px; }
 .an-roster-card { position:relative; display:flex; min-width:0; flex-direction:column; align-items:stretch; gap:0; overflow:hidden; padding:17px; border:1px solid var(--border); border-radius:17px; background:linear-gradient(155deg,rgba(255,255,255,.035),transparent 62%),var(--surface); color:var(--text); font:inherit; text-align:left; cursor:pointer; transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease; }
 .an-roster-card::before { position:absolute; inset:0 0 auto; height:2px; background:linear-gradient(90deg,transparent,rgba(var(--accent-rgb),.72),transparent); content:""; opacity:.55; }
@@ -580,6 +582,7 @@ body.an-modal-open { overflow:hidden; }
   .an-profile-header { align-items:stretch; flex-direction:column; }
   .an-period-block { min-width:0; padding:0; border-left:0; }
   .an-period-select { max-width:260px; }
+  .an-report-action, .an-report-action .adm-btn { width:100%; }
   .an-roster-summary { text-align:left; }
   .an-profile-actions { align-items:stretch; flex-direction:column; }
   .an-profile-header .adm-btn { width:100%; justify-content:center; }
