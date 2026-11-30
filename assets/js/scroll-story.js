@@ -114,7 +114,10 @@
       const progress = maxScroll > 0 ? Math.min(1, Math.max(0, window.scrollY / maxScroll)) : 0;
       pageProgress.style.transform = `scaleX(${progress})`;
     }
-    const probe = Math.min(Math.max(110, window.innerHeight * 0.3), window.innerHeight - 40);
+    // Use the main reading area, below the sticky section navigation. Keeping
+    // this probe too close to the top makes the ranking link become active
+    // while the monthly goal card still fills the visible area.
+    const probe = Math.min(Math.max(110, window.innerHeight * 0.42), window.innerHeight - 40);
     const visibleSections = sections.filter(section => section.getClientRects().length);
     let current = null;
 
