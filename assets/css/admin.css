@@ -418,6 +418,7 @@ body.adm-modal-open { overflow: hidden; }
 .an-period { color:var(--heading-color); font-size:.94rem; font-weight:700; text-transform:capitalize; }
 .an-roster-summary { color:var(--text-muted); font-size:.82rem; text-align:right; }
 .an-report-action { display:flex; flex-direction:column; align-items:flex-start; gap:4px; }
+.an-report-generate { min-height:44px; padding:0 18px; font-weight:750; box-shadow:0 5px 16px rgba(var(--accent-rgb),.16); }
 .an-report-action small { color:var(--text-muted); font-size:.68rem; }
 .an-roster-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:14px; }
 .an-roster-card { position:relative; display:flex; min-width:0; flex-direction:column; align-items:stretch; gap:0; overflow:hidden; padding:17px; border:1px solid var(--border); border-radius:17px; background:linear-gradient(155deg,rgba(255,255,255,.035),transparent 62%),var(--surface); color:var(--text); font:inherit; text-align:left; cursor:pointer; transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease; }

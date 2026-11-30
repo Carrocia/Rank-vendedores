@@ -1037,7 +1037,7 @@
           <div class="an-controls adm-form-card">
             <select id="an-vendedor-select" class="an-hidden-select" aria-hidden="true" tabindex="-1"><option value="">Selecione um colaborador</option></select>
             <div class="an-period-block"><label class="adm-card-eyebrow" for="an-period-select">PERÍODO ANALISADO</label><input id="an-period-select" class="an-period-select" type="month" min="2026-10" aria-label="Selecionar mês da análise" onchange="alterarPeriodoAnalitica(this.value)"><div class="an-period" id="an-periodo" aria-live="polite">—</div></div>
-            <div class="an-report-action"><button type="button" class="adm-btn adm-btn-secondary" id="an-gerencial-pdf-btn" onclick="gerarRelatorioGerencialRegionalPDF(event)">Relatório gerencial da regional</button><small>PDF · mês selecionado e comparação</small></div>
+            <div class="an-report-action"><button type="button" class="adm-btn adm-btn-primary an-report-generate" id="an-gerencial-pdf-btn" onclick="gerarRelatorioGerencialRegionalPDF(event)">Gerar relatório gerencial</button><small>PDF · mês selecionado e comparação</small></div>
             <div class="an-roster-summary" id="an-roster-summary" aria-live="polite">Carregando equipe…</div>
           </div>
           <div class="an-roster-grid" id="an-roster-grid" aria-live="polite"></div>
