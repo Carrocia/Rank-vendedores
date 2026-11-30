@@ -1766,14 +1766,11 @@ function mapearResultadosGerenciais(contexto, opaRows = [], limiteDia = null) {
   const metasRenovacao = cache.metasRenovacaoIndividual || [];
   const renovacoes = cache.renovacoesMes || [];
   const opa = new Map((opaRows || []).map(item => [String(item.vendedor_id), item]));
-  const idsComMovimento = new Set([
-    ...ranks.map(item => String(item.vendedor_id)),
-    ...(cache.vendasMes || []).map(item => String(item.vendedor_id)),
-    ...(cache.vendasOrigemMes || []).map(item => String(item.vendedor_id)),
-    renovacoes.map(item => String(item.vendedor_id)),
-    [...opa.keys()],
-  ].flat());
-  const vendedores = (contexto?.vendedores || []).filter(item => item.ativo !== false || idsComMovimento.has(String(item.id)));
+  // O relatório gerencial deve usar o mesmo quadro da Analítica e dos rankings:
+  // apenas vendedores ativos e habilitados para participar do ranking.
+  const vendedores = (contexto?.vendedores || []).filter(item =>
+    item.ativo !== false && item.participa_ranking !== false
+  );
   const porId = (lista, id) => lista.find(item => String(item.vendedor_id) === String(id)) || {};
   const antesDoLimite = data => limiteDia == null || Number(dataLocalStr(data).slice(8, 10)) <= limiteDia;
 
