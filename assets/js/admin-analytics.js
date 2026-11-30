@@ -2231,10 +2231,13 @@ async function gerarRelatorioGerencialRegionalPDF(evt) {
       rotulo: `${String(item.contexto.mes?.mesNome || '').slice(0, 3).toLocaleUpperCase('pt-BR')}/${String(item.contexto.mes?.ano || '').slice(-2)}${item.fechado ? '' : '*'}`,
       porId: new Map(item.vendedores.map(vendedor => [String(vendedor.id), vendedor])),
     }));
-    const valoresEvolucao = vendedor => mesesEvolucao.map(mes => {
+    // O gráfico compara o mês selecionado com o imediatamente anterior.
+    // A série curta evita sugerir uma tendência contínua com poucos pontos.
+    const mesesComparacao = mesesEvolucao.slice(-2);
+    const valoresEvolucao = vendedor => mesesComparacao.map(mes => {
       const historico = mes.porId.get(String(vendedor.id));
       if (!historico) return null;
-      if (mes === mesesEvolucao[mesesEvolucao.length - 1]) return Number(historico.vendas || 0);
+      if (mes === mesesComparacao[mesesComparacao.length - 1]) return Number(historico.vendas || 0);
       return historico.temBase ? Number(historico.vendas || 0) : null;
     });
     const selecionarVendedoresEvolucao = tipo => {
@@ -2280,55 +2283,83 @@ async function gerarRelatorioGerencialRegionalPDF(evt) {
       const maximoBruto = Math.max(1, ...valoresDoGrupo);
       const intervalo = maximoBruto <= 10 ? 2 : maximoBruto <= 30 ? 5 : 10;
       const maximo = Math.ceil(maximoBruto / intervalo) * intervalo;
-      const xPlot = x + 17, larguraPlot = largura - 24;
-      const yTopo = yPainel + 19, yBase = yPainel + altura - 51;
+      const xPlot = x + 21, larguraPlot = largura - 42;
+      const yTopo = yPainel + 21, yBase = yPainel + altura - 53;
       const alturaPlot = yBase - yTopo;
       const ticks = [...new Set([0, Math.round(maximo / 2), maximo])].sort((a, b) => a - b);
       doc.setFont('helvetica', 'normal'); doc.setFontSize(5.5); doc.setTextColor(...muted);
       ticks.forEach(tick => {
         const yTick = yBase - (tick / maximo) * alturaPlot;
-        doc.setDrawColor(222, 231, 238); doc.setLineWidth(.2); doc.line(xPlot, yTick, x + largura - 5, yTick);
-        doc.text(fInt(tick), xPlot - 3, yTick + 1.7, { align: 'right' });
+        doc.setDrawColor(228, 235, 241); doc.setLineWidth(tick === 0 ? .35 : .18);
+        doc.line(xPlot, yTick, xPlot + larguraPlot, yTick);
+        if (tick === 0 || tick === maximo) doc.text(fInt(tick), xPlot - 3, yTick + 1.7, { align: 'right' });
       });
-      const pontosX = mesesEvolucao.length === 1
+      const pontosX = mesesComparacao.length === 1
         ? [xPlot + larguraPlot / 2]
-        : mesesEvolucao.map((_, index) => xPlot + larguraPlot * index / (mesesEvolucao.length - 1));
+        : [xPlot + 7, xPlot + larguraPlot - 7];
       doc.setFont('helvetica', 'bold'); doc.setFontSize(6); doc.setTextColor(...muted);
-      mesesEvolucao.forEach((mes, index) => doc.text(mes.rotulo, pontosX[index], yBase + 5, { align: 'center' }));
-      series.forEach(item => {
+      mesesComparacao.forEach((mes, index) => doc.text(mes.rotulo, pontosX[index], yBase + 5, { align: 'center' }));
+      const serieComPontos = series.map(item => ({ ...item, delta: item.valores[0] == null || item.valores[1] == null ? null : item.valores[1] - item.valores[0] }));
+      const rotulosPonto = lado => {
+        const itens = serieComPontos.map((item, index) => ({ index, valor: item.valores[lado], y: item.valores[lado] == null ? null : yBase - (Number(item.valores[lado]) / maximo) * alturaPlot }))
+          .filter(item => item.y != null).sort((a, b) => a.y - b.y);
+        const espacamento = 3.2, topo = yTopo + 1, base = yBase - 1;
+        itens.forEach((item, index) => { item.labelY = Math.max(item.y, index ? itens[index - 1].labelY + espacamento : topo); });
+        if (itens.length && itens[itens.length - 1].labelY > base) {
+          itens[itens.length - 1].labelY = base;
+          for (let index = itens.length - 2; index >= 0; index--) {
+            itens[index].labelY = Math.min(itens[index].labelY, itens[index + 1].labelY - espacamento);
+          }
+        }
+        return new Map(itens.map(item => [item.index, item]));
+      };
+      const rotulosInicio = rotulosPonto(0), rotulosFim = rotulosPonto(1);
+      serieComPontos.forEach((item, serieIndex) => {
         const coordenadas = item.valores.map((valor, index) => valor == null ? null : ({
           x: pontosX[index], y: yBase - (Number(valor) / maximo) * alturaPlot,
         }));
-        doc.setDrawColor(...item.cor); doc.setFillColor(...item.cor); doc.setLineWidth(1.05);
+        doc.setDrawColor(...item.cor); doc.setFillColor(...item.cor); doc.setLineWidth(1.2);
         for (let index = 1; index < coordenadas.length; index++) {
           if (coordenadas[index - 1] && coordenadas[index]) {
             doc.line(coordenadas[index - 1].x, coordenadas[index - 1].y, coordenadas[index].x, coordenadas[index].y);
           }
         }
-        coordenadas.forEach(ponto => { if (ponto) doc.circle(ponto.x, ponto.y, 1, 'F'); });
+        coordenadas.forEach((ponto, index) => {
+          if (!ponto) return;
+          doc.setFillColor(255, 255, 255); doc.setDrawColor(...item.cor); doc.setLineWidth(.7); doc.circle(ponto.x, ponto.y, 1.35, 'FD');
+          doc.setFillColor(...item.cor); doc.circle(ponto.x, ponto.y, .55, 'F');
+          const posicao = (index === 0 ? rotulosInicio : rotulosFim).get(serieIndex);
+          if (posicao) {
+            doc.setFont('helvetica', 'bold'); doc.setFontSize(5.4); doc.setTextColor(...item.cor);
+            doc.text(fInt(posicao.valor), index === 0 ? ponto.x - 2.2 : ponto.x + 2.2, posicao.labelY + 1.5, { align: index === 0 ? 'right' : 'left' });
+          }
+        });
       });
       const yLegenda = yPainel + altura - 39;
       series.forEach((item, index) => {
         const yItem = yLegenda + index * 5.2;
         doc.setDrawColor(...item.cor); doc.setLineWidth(1); doc.line(x + 5, yItem - 1.2, x + 10, yItem - 1.2);
         doc.setFillColor(...item.cor); doc.circle(x + 7.5, yItem - 1.2, .65, 'F');
-        const valoresLabel = item.valores.map(valor => valor == null ? '—' : fInt(valor)).join(' / ');
-        const textoLegenda = `${item.vendedor.nome} · ${valoresLabel}`;
+        const valoresLabel = item.valores.map(valor => valor == null ? '—' : fInt(valor));
+        const variacaoAtual = serieComPontos[index].delta;
+        const delta = item.valores.length < 2 || valoresLabel[0] === '—' || valoresLabel[1] === '—'
+          ? 'sem base' : variacaoAtual === 0 ? 'estável' : `${variacaoAtual > 0 ? '+' : ''}${fInt(variacaoAtual)}`;
+        const textoLegenda = `${item.vendedor.nome} · ${valoresLabel.join(' → ')} · ${delta}`;
         doc.setFont('helvetica', 'normal'); doc.setFontSize(5.7); doc.setTextColor(...tinta);
         doc.text(doc.splitTextToSize(textoLegenda, largura - 18).slice(0, 1), x + 13, yItem);
       });
     };
 
     doc.addPage();
-    desenharCabecalho('Evolução mensal dos vendedores', `${nomeMes} de ${periodo.ano} · ${resumoComparacao}`);
+    desenharCabecalho('Comparação de vendas por vendedor', `${nomeMes} de ${periodo.ano} · ${resumoComparacao}`);
     const larguraPainelEvolucao = (269 - 5) / 2;
     const alturaPainelEvolucao = 137;
     desenharPainelEvolucao('interno', 14, 47, larguraPainelEvolucao, alturaPainelEvolucao);
     desenharPainelEvolucao('externo', 14 + larguraPainelEvolucao + 5, 47, larguraPainelEvolucao, alturaPainelEvolucao);
     const notaGrafico = [
-      mesesEvolucao.length < 2
+      mesesComparacao.length < 2
         ? 'Há apenas um mês disponível; a evolução será comparável quando houver histórico anterior.'
-        : `A legenda mostra os valores em ordem cronológica; cada grupo tem escala própria. ${comparaMesmoTrecho ? 'Na prévia, os meses anteriores usam o mesmo dia de corte. ' : ''}* período não consolidado; — sem histórico individual.`,
+        : `Os pontos mostram os valores de cada mês e a legenda resume a variação. Cada grupo tem escala própria. ${comparaMesmoTrecho ? 'Na prévia, os meses usam o mesmo dia de corte. ' : ''}* período não consolidado; — sem histórico individual.`,
       vendedores.some(item => item.tipo === 'interno' && selecionarVendedoresEvolucao('interno').length < vendedores.filter(v => v.tipo === 'interno').length)
         || vendedores.some(item => item.tipo === 'externo' && selecionarVendedoresEvolucao('externo').length < vendedores.filter(v => v.tipo === 'externo').length)
         ? 'O gráfico destaca até 6 maiores variações por grupo; a equipe completa aparece nas tabelas abaixo.' : '',
