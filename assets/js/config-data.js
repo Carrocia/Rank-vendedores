@@ -175,15 +175,35 @@ function formatVendas(v) {
   return `${v} ${v === 1 ? 'venda' : 'vendas'}`;
 }
 
+const numberAnimationByElement = new WeakMap();
+
 function animateNumber(el, target, { duration = 900, suffixFn = null } = {}) {
-  if (reduceMotion) { el.textContent = suffixFn ? suffixFn(target) : target; return; }
+  if (!el) return;
+  const numericTarget = Number(target) || 0;
+  const currentAnimation = numberAnimationByElement.get(el);
+  const displayedValue = Number.parseInt(String(el.textContent || '').replace(/[^\d-]/g, ''), 10);
+  if (currentAnimation?.target === numericTarget
+    && (currentAnimation.frame || displayedValue === numericTarget)) return;
+  if (currentAnimation?.frame) cancelAnimationFrame(currentAnimation.frame);
+
+  const format = value => suffixFn ? suffixFn(value) : value;
+  const from = Number.isFinite(displayedValue) ? displayedValue : 0;
+  if (reduceMotion || from === numericTarget || duration <= 0) {
+    el.textContent = format(numericTarget);
+    numberAnimationByElement.set(el, { target: numericTarget, frame: 0 });
+    return;
+  }
+
+  const animation = { target: numericTarget, frame: 0 };
+  numberAnimationByElement.set(el, animation);
   const start = performance.now();
   function tick(now) {
     const p = Math.min(1, (now - start) / duration);
     const eased = 1 - Math.pow(1 - p, 3);
-    const value = Math.round(target * eased);
-    el.textContent = suffixFn ? suffixFn(value) : value;
-    if (p < 1) requestAnimationFrame(tick);
+    const value = Math.round(from + (numericTarget - from) * eased);
+    el.textContent = format(value);
+    if (p < 1) animation.frame = requestAnimationFrame(tick);
+    else animation.frame = 0;
   }
-  requestAnimationFrame(tick);
+  animation.frame = requestAnimationFrame(tick);
 }

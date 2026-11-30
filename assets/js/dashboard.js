@@ -1160,6 +1160,7 @@ let _cache = {
 let _ultimoProcessado = null;
 // true somente após um carregamento bem-sucedido de dados reais do Supabase
 let _dadosCarregados = false;
+let _carregarDadosVersao = 0;
 let _dashSemanaOffset = 0;
 let _dashSemanaSelecionada = null;
 let _dashSemanaRequestId = 0;
@@ -1239,6 +1240,7 @@ function renderEstadoSemDados() {
 }
 
 async function carregarDados() {
+  const versaoCarregamento = ++_carregarDadosVersao;
   const configurado = initSupabase();
   hideErrorBanner();
 
@@ -1274,6 +1276,7 @@ async function carregarDados() {
     const mesesFechados = [1, 2, 3].map(n => calcularPeriodoMesAnterior(n));
     // Primeiro resolve a filial do link; as demais consultas dependem dela.
     const filiais = await loadFiliais();
+    if (versaoCarregamento !== _carregarDadosVersao) return;
     configurarFilialAtual(filiais);
     if (_dashSemanaFilialId !== window.FILIAL_ATUAL_ID) {
       _dashSemanaOffset = 0;
@@ -1327,6 +1330,7 @@ async function carregarDados() {
            vendasSemana, vendasMes, vendasFiliais, vendaMaisRecente, vendasSemanaAnterior,
            vendasOrigemSemana, vendasOrigemSemanaAnterior, vendasOrigemMes, configSite,
            conquistasGlobais, vendasFechados, vendasFechadosOrigem, renovacoesFechadas], metas] = await Promise.all([pCargaBase, pMetas]);
+    if (versaoCarregamento !== _carregarDadosVersao) return;
 
     const [metasRenovacaoFilial, metasRenovacaoIndividual, renovacoesMes, renovacoesTotal, destaquesRenovacoes, ranksMensais] = await Promise.all([
       loadMetasRenovacaoFilial(_cache.mes.mesNum, _cache.mes.ano),
@@ -1336,6 +1340,7 @@ async function carregarDados() {
       loadDestaquesRenovacoesPublico(_cache.mes.mesNum, _cache.mes.ano),
       loadRankMensalFilial(_cache.mes.mesNum, _cache.mes.ano),
     ]);
+    if (versaoCarregamento !== _carregarDadosVersao) return;
 
     _cache.vendedores = vendedores;
     _cache.planos = planos;
@@ -1393,6 +1398,7 @@ async function carregarDados() {
     if (typeof atualizarAcaoFechamentoRank === 'function') atualizarAcaoFechamentoRank();
     _dadosCarregados = true;
   } catch (err) {
+    if (versaoCarregamento !== _carregarDadosVersao) return;
     console.error('[carregarDados] Erro ao carregar dados do Supabase:', err);
     showErrorBanner('Não foi possível carregar os dados. Verifique a conexão com o Supabase.');
     _dadosCarregados = false;
