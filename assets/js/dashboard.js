@@ -762,8 +762,8 @@ function renderMensalProgress(d) {
   document.getElementById('metaCardTitle').textContent = 'Meta do Mês de ' + mesNome;
   document.getElementById('metaColTitle').textContent = 'Progresso do mês';
   document.getElementById('metaSubLabel').textContent = progressoMeta
-    ? `vendas realizadas / meta ${progressoMeta.etapa}`
-    : 'vendas realizadas / meta do mês';
+    ? `vendas válidas da filial / meta ${progressoMeta.etapa}`
+    : 'vendas válidas da filial / meta do mês';
   document.getElementById('metaPctLabel').textContent = progressoMeta
     ? `Progresso da meta ${progressoMeta.etapa}`
     : 'Meta mensal não configurada';

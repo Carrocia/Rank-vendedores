@@ -1821,6 +1821,26 @@ function mapearResultadosGerenciais(contexto, opaRows = [], limiteDia = null) {
   }).sort((a, b) => a.tipo.localeCompare(b.tipo) || a.nome.localeCompare(b.nome, 'pt-BR'));
 }
 
+// O total da meta regional usa a mesma origem que o card "Meta do Mês":
+// vendas destinadas à filial (fora_filial = false) e registros recebidos
+// pela tabela de vendas de outras filiais. Vendas de origem da equipe em
+// outra filial continuam no resultado individual, mas não entram nesta meta.
+function calcularTotalMetaRegionalGerencial(contexto, limiteDia = null) {
+  const cache = contexto?.cache || {};
+  const antesDoLimite = data => limiteDia == null || Number(dataLocalStr(data).slice(8, 10)) <= limiteDia;
+  const vendasDestino = (cache.vendasMes || []).filter(item => item.fora_filial !== true && antesDoLimite(item.data_venda));
+  const vendasRecebidas = (cache.vendasFiliais || []).filter(item => antesDoLimite(item.data_venda));
+  const vendas = vendasDestino.length + vendasRecebidas.reduce((total, item) => total + Number(item.quantidade || 1), 0);
+  const valorDestino = vendasDestino.reduce((total, item) => total + Number(item.valor_total ?? item.valor_plano ?? item.valor ?? 0), 0);
+  const valorRecebido = vendasRecebidas.reduce((total, item) => total
+    + Number(item.valor_total ?? Number(item.valor_unitario || 0) * Number(item.quantidade || 1)), 0);
+  const vendasOrigemEquipe = (cache.vendasOrigemMes || [])
+    .filter(item => item.tipo === 'interno' && antesDoLimite(item.dia))
+    .reduce((total, item) => total + Number(item.vendas || 0), 0);
+  const renovacoes = (cache.renovacoesMes || []).reduce((total, item) => total + Number(item.quantidade || 0), 0);
+  return { vendas, valor: valorDestino + valorRecebido, vendasOrigemEquipe, renovacoes };
+}
+
 async function carregarOpaGerencial(mes, ano) {
   const { data, error } = await window._supabase.from('opa_resultados_mensais')
     .select('vendedor_id,iniciados,encerrados,transferidos,nota_atendimento')
@@ -1922,10 +1942,13 @@ async function gerarRelatorioGerencialRegionalPDF(evt) {
     const mapaAnterior = new Map(vendedoresAnteriores.filter(item => item.temBase).map(item => [item.id, item]));
     const vendedores = vendedoresAtuais.map(item => ({ ...item, anterior: mapaAnterior.get(item.id) || null }));
     const soma = (lista, chaveValor) => lista.reduce((total, item) => total + Number(item[chaveValor] || 0), 0);
+    const totaisMetaRegional = calcularTotalMetaRegionalGerencial(contextoComRoster, diaCorteComparacao);
+    const totaisMetaRegionalAnterior = anteriorComRoster
+      ? calcularTotalMetaRegionalGerencial(anteriorComRoster, diaCorteComparacao) : null;
     const totais = {
-      vendas: soma(vendedoresAtuais, 'vendas'),
-      valor: soma(vendedoresAtuais, 'valor'),
-      renovacoes: soma(vendedoresAtuais, 'renovacoes'),
+      vendas: totaisMetaRegional.vendas,
+      valor: totaisMetaRegional.valor,
+      renovacoes: totaisMetaRegional.renovacoes,
     };
     const idsOpaParticipantes = new Set(vendedoresAtuais.filter(item => item.participaOpa).map(item => item.id));
     const opaAtualParticipantes = opaAtual.filter(item => idsOpaParticipantes.has(String(item.vendedor_id)));
@@ -1997,10 +2020,9 @@ async function gerarRelatorioGerencialRegionalPDF(evt) {
       return [`Dentro do limite ${melhorLimite.nome}`, ...excedidos].join(' · ');
     };
     const mediaTicket = totais.vendas > 0 ? totais.valor / totais.vendas : 0;
-    const vendasAnteriorTotal = vendedoresAnteriores.length ? soma(vendedoresAnteriores, 'vendas') : null;
-    const valorAnteriorTotal = vendedoresAnteriores.length ? soma(vendedoresAnteriores, 'valor') : null;
-    const renovAnteriorTotal = comparativoFechado && anterior
-      ? soma(vendedoresAnteriores, 'renovacoes') : null;
+    const vendasAnteriorTotal = totaisMetaRegionalAnterior?.vendas ?? null;
+    const valorAnteriorTotal = totaisMetaRegionalAnterior?.valor ?? null;
+    const renovAnteriorTotal = comparativoFechado ? totaisMetaRegionalAnterior?.renovacoes ?? null : null;
     const totalOpaAnterior = comparativoFechado
       ? opaAnteriorParticipantes.reduce((total, item) => total + Number(item.encerrados || 0) + Number(item.transferidos || 0), 0) : null;
     const nomeMes = periodo.mesNome.charAt(0).toLocaleUpperCase('pt-BR') + periodo.mesNome.slice(1);
@@ -2046,7 +2068,7 @@ async function gerarRelatorioGerencialRegionalPDF(evt) {
     const variacaoTicket = ticketAnterior > 0
       ? `${mediaTicket >= ticketAnterior ? '+' : ''}${Math.round((mediaTicket - ticketAnterior) / ticketAnterior * 100)}%` : '';
     const kpis = [
-      ['VENDAS DA EQUIPE', fInt(totais.vendas), fmtMetricDelta(totais.vendas, vendasAnteriorTotal)],
+      ['VENDAS PARA A META DA FILIAL', fInt(totais.vendas), fmtMetricDelta(totais.vendas, vendasAnteriorTotal)],
       ['VALOR VENDIDO', fMoney(totais.valor), fmtMetricDelta(totais.valor, valorAnteriorTotal, true)],
       ['TICKET MÉDIO', fMoney(mediaTicket), modoComparacao && ticketAnterior != null ? `Anterior ${fMoney(ticketAnterior)}${variacaoTicket ? ` · ${variacaoTicket}` : ''}` : 'Média da equipe'],
       ['RENOVAÇÕES', fInt(totais.renovacoes), renovAnteriorTotal == null ? 'Comparativo após fechamento' : fmtMetricDelta(totais.renovacoes, renovAnteriorTotal)],
@@ -2084,7 +2106,12 @@ async function gerarRelatorioGerencialRegionalPDF(evt) {
       headStyles: { fillColor: azul, textColor: [255, 255, 255] }, alternateRowStyles: { fillColor: fundo },
       columnStyles: { 0: { cellWidth: 43 }, 1: { cellWidth: 39 }, 2: { cellWidth: 28 }, 3: { cellWidth: 28 }, 4: { cellWidth: 44 }, 5: { cellWidth: 87 } },
     });
-    let y = doc.lastAutoTable.finalY + 9;
+    const vendasOrigemTexto = totaisMetaRegional.vendasOrigemEquipe
+      ? `${fInt(totaisMetaRegional.vendasOrigemEquipe)} venda(s) interna(s) originada(s) fora da filial aparecem nos totais individuais, mas não entram na meta regional.`
+      : 'Os totais individuais podem incluir vendas internas originadas em outra filial; elas não entram na meta regional.';
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(6.1); doc.setTextColor(...muted);
+    doc.text(`A meta regional conta vendas destinadas à filial e vendas recebidas registradas. ${vendasOrigemTexto}`, 14, doc.lastAutoTable.finalY + 4);
+    let y = doc.lastAutoTable.finalY + 12;
     doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...azul); doc.text('Leitura do período', 14, y);
     y += 3;
     const leiturasGerenciais = [];
