@@ -1876,14 +1876,21 @@ async function gerarRelatorioGerencialRegionalPDF(evt) {
     const periodo = periodoMesPorChave(chave);
     const chaveAnterior = chaveMesAnteriorAnalitica(chave);
     const [anoAnterior, mesAnterior] = chaveAnterior.split('-').map(Number);
+    const chaveAnterior2 = chaveMesAnteriorAnalitica(chaveAnterior);
+    const [anoAnterior2, mesAnterior2] = chaveAnterior2.split('-').map(Number);
     const mesMinimo = seletor.min || '2026-10';
     const podeCompararMesAnterior = chaveAnterior >= mesMinimo;
-    const [contexto, anterior, fechado, anteriorFechado] = await Promise.all([
+    const podeCompararMesAnterior2 = chaveAnterior2 >= mesMinimo;
+    const [contexto, anterior, anterior2, fechado, anteriorFechado, anterior2Fechado] = await Promise.all([
       carregarContextoPeriodoHistorico(chave),
       podeCompararMesAnterior ? carregarContextoPeriodoHistorico(chaveAnterior) : Promise.resolve(null),
+      podeCompararMesAnterior2 ? carregarContextoPeriodoHistorico(chaveAnterior2) : Promise.resolve(null),
       consultarFechamentoGerencial(periodo.mesNum, periodo.ano),
       podeCompararMesAnterior
         ? (() => { const [ano, mes] = chaveAnterior.split('-').map(Number); return consultarFechamentoGerencial(mes, ano); })()
+        : Promise.resolve(false),
+      podeCompararMesAnterior2
+        ? (() => { const [ano, mes] = chaveAnterior2.split('-').map(Number); return consultarFechamentoGerencial(mes, ano); })()
         : Promise.resolve(false),
     ]);
     const { data: vendedoresRegionais, error: erroVendedoresRegionais } = await window._supabase.from('vendedores')
@@ -1903,9 +1910,10 @@ async function gerarRelatorioGerencialRegionalPDF(evt) {
         cache: { ...contextoAlvo.cache, metas: metasVendedor || [], metasRenovacaoIndividual: metasRenovacaoVendedor || [] },
       };
     };
-    const [contextoComRoster, anteriorComRoster] = await Promise.all([
+    const [contextoComRoster, anteriorComRoster, anterior2ComRoster] = await Promise.all([
       carregarMetasHistoricasGerenciais(contexto, periodo.mesNum, periodo.ano),
       anterior ? carregarMetasHistoricasGerenciais(anterior, mesAnterior, anoAnterior) : Promise.resolve(null),
+      anterior2 ? carregarMetasHistoricasGerenciais(anterior2, mesAnterior2, anoAnterior2) : Promise.resolve(null),
     ]);
     const [opaAtual, opaAnterior, renovacoesAtual, renovacoesAnterior] = await Promise.all([
       carregarOpaGerencial(periodo.mesNum, periodo.ano),
@@ -1923,21 +1931,32 @@ async function gerarRelatorioGerencialRegionalPDF(evt) {
     const mesVigente = chave === chaveAtualManaus;
     const diaCorte = parte('day');
     const comparaMesmoTrecho = !fechado && mesVigente && Boolean(anterior);
+    const diaCorteAtual = comparaMesmoTrecho ? diaCorte : null;
     const ultimoDiaMesAnterior = new Date(anoAnterior, mesAnterior, 0).getDate();
     const diaCorteComparacao = comparaMesmoTrecho ? Math.min(diaCorte, ultimoDiaMesAnterior) : null;
+    const ultimoDiaMesAnterior2 = new Date(anoAnterior2, mesAnterior2, 0).getDate();
+    const diaCorteComparacao2 = comparaMesmoTrecho ? Math.min(diaCorte, ultimoDiaMesAnterior2) : null;
     const comparativoFechado = fechado && anteriorFechado && Boolean(anterior);
     const modoComparacao = comparaMesmoTrecho ? 'mesmo trecho do mês anterior' : comparativoFechado ? 'mês fechado anterior' : '';
     const resumoComparacao = comparaMesmoTrecho
-      ? `Vendas até o dia ${diaCorteComparacao}; renovações e Opa aguardam fechamento`
+      ? `Vendas até o dia ${diaCorte}; comparação anterior até o dia ${diaCorteComparacao}; renovações e Opa aguardam fechamento`
       : comparativoFechado ? `Comparação com ${nomeMesAnterior}, mês fechado` : 'Sem comparação anterior disponível';
-    const vendedoresAtuais = mapearResultadosGerenciais(contextoComRoster, opaAtual, diaCorteComparacao);
+    const vendedoresAtuais = mapearResultadosGerenciais(contextoComRoster, opaAtual, diaCorteAtual);
     const vendedoresAnteriores = anteriorComRoster
       ? mapearResultadosGerenciais(anteriorComRoster, opaAnterior, diaCorteComparacao)
       : [];
+    const vendedoresAnteriores2 = anterior2ComRoster
+      ? mapearResultadosGerenciais(anterior2ComRoster, [], diaCorteComparacao2)
+      : [];
     const mapaAnterior = new Map(vendedoresAnteriores.filter(item => item.temBase).map(item => [item.id, item]));
-    const vendedores = vendedoresAtuais.map(item => ({ ...item, anterior: mapaAnterior.get(item.id) || null }));
+    const mapaAnterior2 = new Map(vendedoresAnteriores2.filter(item => item.temBase).map(item => [item.id, item]));
+    const vendedores = vendedoresAtuais.map(item => ({
+      ...item,
+      anterior: mapaAnterior.get(item.id) || null,
+      anterior2: mapaAnterior2.get(item.id) || null,
+    }));
     const soma = (lista, chaveValor) => lista.reduce((total, item) => total + Number(item[chaveValor] || 0), 0);
-    const totaisMetaRegional = calcularTotalMetaRegionalGerencial(contextoComRoster, diaCorteComparacao);
+    const totaisMetaRegional = calcularTotalMetaRegionalGerencial(contextoComRoster, diaCorteAtual);
     const totaisMetaRegionalAnterior = anteriorComRoster
       ? calcularTotalMetaRegionalGerencial(anteriorComRoster, diaCorteComparacao) : null;
     const totais = {
@@ -2198,10 +2217,124 @@ async function gerarRelatorioGerencialRegionalPDF(evt) {
     });
     doc.setFont('helvetica', 'normal'); doc.setFontSize(6); doc.setTextColor(...muted);
     const rodapeComparacao = comparaMesmoTrecho
-      ? `Vendas comparam os dias 1-${diaCorteComparacao} deste mês e de ${nomeMesAnterior}, usando o mesmo número de dias. Renovações e Opa são mensais e não são comparados antes do fechamento.`
+      ? `Vendas do período atual até o dia ${diaCorte} comparam-se às de ${nomeMesAnterior} até o dia ${diaCorteComparacao} (limitado aos dias disponíveis no mês). Renovações e Opa são mensais e não são comparados antes do fechamento.`
       : comparativoFechado ? `${nomeMes} compara com ${nomeMesAnterior}, ambos fechados.`
       : 'Sem comparação fechada disponível para o período selecionado. As metas registradas permanecem separadas do realizado.';
     doc.text(rodapeComparacao, 14, 201);
+
+    const mesesEvolucao = [
+      { contexto: anterior2ComRoster, vendedores: vendedoresAnteriores2, fechado: anterior2Fechado, limiteDia: diaCorteComparacao2 },
+      { contexto: anteriorComRoster, vendedores: vendedoresAnteriores, fechado: anteriorFechado, limiteDia: diaCorteComparacao },
+      { contexto: contextoComRoster, vendedores: vendedoresAtuais, fechado, limiteDia: diaCorteAtual },
+    ].filter(item => item.contexto).map(item => ({
+      ...item,
+      rotulo: `${String(item.contexto.mes?.mesNome || '').slice(0, 3).toLocaleUpperCase('pt-BR')}/${String(item.contexto.mes?.ano || '').slice(-2)}${item.fechado ? '' : '*'}`,
+      porId: new Map(item.vendedores.map(vendedor => [String(vendedor.id), vendedor])),
+    }));
+    const valoresEvolucao = vendedor => mesesEvolucao.map(mes => {
+      const historico = mes.porId.get(String(vendedor.id));
+      if (!historico) return null;
+      if (mes === mesesEvolucao[mesesEvolucao.length - 1]) return Number(historico.vendas || 0);
+      return historico.temBase ? Number(historico.vendas || 0) : null;
+    });
+    const selecionarVendedoresEvolucao = tipo => {
+      const grupo = vendedores.filter(item => item.tipo === tipo);
+      const porRank = (a, b) => Number(b.vendas || 0) - Number(a.vendas || 0)
+        || Number(b.valor || 0) - Number(a.valor || 0)
+        || String(a.nome).localeCompare(String(b.nome), 'pt-BR');
+      if (grupo.length <= 6) return [...grupo].sort(porRank);
+      const comVariacao = grupo.map(item => {
+        const valores = valoresEvolucao(item);
+        const anteriores = valores.slice(0, -1).filter(valor => valor != null);
+        const base = anteriores[anteriores.length - 1];
+        const atual = valores[valores.length - 1] || 0;
+        return { item, variacao: base == null ? 0 : atual - base };
+      });
+      const selecionados = new Map();
+      comVariacao.filter(item => item.variacao > 0).sort((a, b) => b.variacao - a.variacao).slice(0, 3)
+        .forEach(item => selecionados.set(item.item.id, item.item));
+      comVariacao.filter(item => item.variacao < 0).sort((a, b) => a.variacao - b.variacao).slice(0, 3)
+        .forEach(item => selecionados.set(item.item.id, item.item));
+      comVariacao.sort((a, b) => Math.abs(b.variacao) - Math.abs(a.variacao) || porRank(a.item, b.item))
+        .forEach(item => { if (selecionados.size < 6) selecionados.set(item.item.id, item.item); });
+      return [...selecionados.values()].sort(porRank);
+    };
+    const desenharPainelEvolucao = (tipo, x, yPainel, largura, altura) => {
+      doc.setFillColor(246, 249, 252); doc.setDrawColor(...linha); doc.roundedRect(x, yPainel, largura, altura, 2, 2, 'FD');
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(7); doc.setTextColor(...azul);
+      doc.text(tipo === 'interno' ? 'Vendedores internos' : 'Vendedores externos', x + 4, yPainel + 6);
+      if (!mesesEvolucao.length) {
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(6); doc.setTextColor(...muted);
+        doc.text('Sem histórico disponível para comparar.', x + 4, yPainel + 17);
+        return;
+      }
+      const vendedoresDoGrafico = selecionarVendedoresEvolucao(tipo);
+      if (!vendedoresDoGrafico.length) {
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(6); doc.setTextColor(...muted);
+        doc.text('Nenhum participante neste grupo.', x + 4, yPainel + 17);
+        return;
+      }
+      const coresLinhas = [[20, 154, 194], [207, 146, 42], [44, 139, 95], [185, 70, 78], [112, 91, 168], [52, 112, 157]];
+      const series = vendedoresDoGrafico.map((vendedor, index) => ({ vendedor, valores: valoresEvolucao(vendedor), cor: coresLinhas[index % coresLinhas.length] }));
+      const valoresDoGrupo = series.flatMap(item => item.valores).filter(valor => valor != null);
+      const maximoBruto = Math.max(1, ...valoresDoGrupo);
+      const intervalo = maximoBruto <= 10 ? 2 : maximoBruto <= 30 ? 5 : 10;
+      const maximo = Math.ceil(maximoBruto / intervalo) * intervalo;
+      const xPlot = x + 17, larguraPlot = largura - 24;
+      const yTopo = yPainel + 19, yBase = yPainel + altura - 51;
+      const alturaPlot = yBase - yTopo;
+      const ticks = [...new Set([0, Math.round(maximo / 2), maximo])].sort((a, b) => a - b);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(5.5); doc.setTextColor(...muted);
+      ticks.forEach(tick => {
+        const yTick = yBase - (tick / maximo) * alturaPlot;
+        doc.setDrawColor(222, 231, 238); doc.setLineWidth(.2); doc.line(xPlot, yTick, x + largura - 5, yTick);
+        doc.text(fInt(tick), xPlot - 3, yTick + 1.7, { align: 'right' });
+      });
+      const pontosX = mesesEvolucao.length === 1
+        ? [xPlot + larguraPlot / 2]
+        : mesesEvolucao.map((_, index) => xPlot + larguraPlot * index / (mesesEvolucao.length - 1));
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(6); doc.setTextColor(...muted);
+      mesesEvolucao.forEach((mes, index) => doc.text(mes.rotulo, pontosX[index], yBase + 5, { align: 'center' }));
+      series.forEach(item => {
+        const coordenadas = item.valores.map((valor, index) => valor == null ? null : ({
+          x: pontosX[index], y: yBase - (Number(valor) / maximo) * alturaPlot,
+        }));
+        doc.setDrawColor(...item.cor); doc.setFillColor(...item.cor); doc.setLineWidth(1.05);
+        for (let index = 1; index < coordenadas.length; index++) {
+          if (coordenadas[index - 1] && coordenadas[index]) {
+            doc.line(coordenadas[index - 1].x, coordenadas[index - 1].y, coordenadas[index].x, coordenadas[index].y);
+          }
+        }
+        coordenadas.forEach(ponto => { if (ponto) doc.circle(ponto.x, ponto.y, 1, 'F'); });
+      });
+      const yLegenda = yPainel + altura - 39;
+      series.forEach((item, index) => {
+        const yItem = yLegenda + index * 5.2;
+        doc.setDrawColor(...item.cor); doc.setLineWidth(1); doc.line(x + 5, yItem - 1.2, x + 10, yItem - 1.2);
+        doc.setFillColor(...item.cor); doc.circle(x + 7.5, yItem - 1.2, .65, 'F');
+        const valoresLabel = item.valores.map(valor => valor == null ? '—' : fInt(valor)).join(' / ');
+        const textoLegenda = `${item.vendedor.nome} · ${valoresLabel}`;
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(5.7); doc.setTextColor(...tinta);
+        doc.text(doc.splitTextToSize(textoLegenda, largura - 18).slice(0, 1), x + 13, yItem);
+      });
+    };
+
+    doc.addPage();
+    desenharCabecalho('Evolução mensal dos vendedores', `${nomeMes} de ${periodo.ano} · ${resumoComparacao}`);
+    const larguraPainelEvolucao = (269 - 5) / 2;
+    const alturaPainelEvolucao = 137;
+    desenharPainelEvolucao('interno', 14, 47, larguraPainelEvolucao, alturaPainelEvolucao);
+    desenharPainelEvolucao('externo', 14 + larguraPainelEvolucao + 5, 47, larguraPainelEvolucao, alturaPainelEvolucao);
+    const notaGrafico = [
+      mesesEvolucao.length < 2
+        ? 'Há apenas um mês disponível; a evolução será comparável quando houver histórico anterior.'
+        : `A legenda mostra os valores em ordem cronológica; cada grupo tem escala própria. ${comparaMesmoTrecho ? 'Na prévia, os meses anteriores usam o mesmo dia de corte. ' : ''}* período não consolidado; — sem histórico individual.`,
+      vendedores.some(item => item.tipo === 'interno' && selecionarVendedoresEvolucao('interno').length < vendedores.filter(v => v.tipo === 'interno').length)
+        || vendedores.some(item => item.tipo === 'externo' && selecionarVendedoresEvolucao('externo').length < vendedores.filter(v => v.tipo === 'externo').length)
+        ? 'O gráfico destaca até 6 maiores variações por grupo; a equipe completa aparece nas tabelas abaixo.' : '',
+    ].filter(Boolean).join(' ');
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(5.8); doc.setTextColor(...muted);
+    doc.text(doc.splitTextToSize(notaGrafico, 269), 14, 188);
 
     doc.addPage();
     desenharCabecalho('Resultados por vendedor', `${nomeMes} de ${periodo.ano} · ${resumoComparacao}`);
