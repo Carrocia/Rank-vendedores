@@ -147,16 +147,6 @@
     <a href="#publicConquistas">Conquistas</a>
   </nav>
 
-  <!-- ===== ABAS NO TOPO ===== -->
-  <div class="tabs-row" id="publicRanking">
-    <div class="tab-bar anim-in" role="tablist">
-      <button type="button" class="tab-button" data-tab="semanal" role="tab" aria-selected="false">Ranking semanal</button>
-      <button type="button" class="tab-button active" data-tab="mensal" role="tab" aria-selected="true">Ranking mensal</button>
-      <button type="button" class="tab-button" data-tab="opa" role="tab" aria-selected="false" aria-controls="opa-summary-panel">Atendimento Opa</button>
-    </div>
-    <button type="button" class="celebrate-btn anim-in" id="celebrateBtn" style="display:none">Anunciar destaque</button>
-  </div>
-
   <!-- ===== CARD DE META (muda conforme a aba ativa) ===== -->
   <!-- CARD ÚNICO — os dados mudam via JS ao trocar de aba -->
   <section class="podium-section" id="metaCardSection">
@@ -199,6 +189,16 @@
       </div>
     </div>
   </section>
+
+  <!-- ===== ABAS NO TOPO ===== -->
+  <div class="tabs-row" id="publicRanking">
+    <div class="tab-bar anim-in" role="tablist">
+      <button type="button" class="tab-button" data-tab="semanal" role="tab" aria-selected="false">Ranking semanal</button>
+      <button type="button" class="tab-button active" data-tab="mensal" role="tab" aria-selected="true">Ranking mensal</button>
+      <button type="button" class="tab-button" data-tab="opa" role="tab" aria-selected="false" aria-controls="opa-summary-panel">Atendimento Opa</button>
+    </div>
+    <button type="button" class="celebrate-btn anim-in" id="celebrateBtn" style="display:none">Anunciar destaque</button>
+  </div>
 
   <main class="ranking-panel hidden" data-tab-panel="semanal">
     <div class="podium-cols">
