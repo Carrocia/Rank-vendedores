@@ -29,7 +29,7 @@
 <!-- Supabase JS v2 -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- Bibliotecas de exportação (Excel, PDF e imagem): carregadas sob demanda quando o painel ADM abre — ver carregarLibsAdmin() -->
-<link rel="stylesheet" href="assets/css/site.css?v=20261130-santa-opacity-v20">
+<link rel="stylesheet" href="assets/css/site.css?v=20261130-plan-mix-v1">
 
   <link rel="stylesheet" id="adm-styles" href="assets/css/admin.css?v=20261130-regional-manager-pdf-v1">
 
@@ -300,15 +300,16 @@
     </div>
   </section>
 
-  <!-- ===== VENDAS POR TIPO DE PLANO ===== -->
+  <!-- ===== VENDAS POR PLANO ===== -->
   <section class="podium-section" id="publicPlanSales">
-    <h2>📊 Vendas por Tipo de Plano</h2>
+    <h2><svg class="adm-icon public-heading-icon" aria-hidden="true"><use href="#adm-icon-chart"/></svg><span>Vendas por plano</span><span class="section-meta-pill" id="donutPeriod">Período atual</span></h2>
+    <p class="public-section-lead" id="donutLead">Distribuição das vendas destinadas à filial e das vendas recebidas. O total segue o mesmo critério da meta regional.</p>
     <div class="donut-card">
       <div class="donut-wrap">
         <div class="donut-chart" id="donutChart">
           <div class="donut-hole">
             <span class="donut-total" id="donutTotal">0</span>
-            <span class="donut-total-label">vendas</span>
+            <span class="donut-total-label">na meta regional</span>
           </div>
         </div>
       </div>
@@ -357,7 +358,7 @@
 </div>
 
 <script src="assets/js/config-data.js?v=20261109-opa-clean-v2"></script>
-  <script src="assets/js/dashboard.js?v=20261130-regional-sales-scope-v1"></script>
+  <script src="assets/js/dashboard.js?v=20261130-regional-sales-scope-v2"></script>
   <script src="assets/js/supabase-admin.js?v=20261117-regional-seller-management-v1"></script>
   <script src="assets/js/admin-reports.js?v=20261108-split-v2"></script>
   <script src="assets/js/admin-sales.js?v=20261117-regional-seller-management-v1"></script>
@@ -2109,6 +2110,6 @@
 </div>
 
 <script src="assets/js/mobile-app.js"></script>
-<script src="assets/js/scroll-story.js?v=20261130-scroll-story-v16"></script>
+<script src="assets/js/scroll-story.js?v=20261130-scroll-story-v17"></script>
 </body>
 </html>

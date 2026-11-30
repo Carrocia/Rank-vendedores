@@ -964,7 +964,7 @@ function renderEvolucaoChart(vendasPorDia) {
 }
 
 // ---------- Vendas por Tipo de Plano (donut com dados reais) ----------
-function renderDonutChart(vendasPorPlano) {
+function renderDonutChart(vendasPorPlano, vendasForaFilial = 0, periodo = null) {
   const CORES = [corTema('--accent', '#21d9ff'), corTema('--accent2', '#7c5cff'), '#ffc94d','#ff5f6e','#34d399','#f97316','#a78bfa','#fb7185'];
   const planos = [...(vendasPorPlano || [])].sort((a, b) => Number(b.vendas || 0) - Number(a.vendas || 0));
   const total = planos.reduce((s, p) => s + p.vendas, 0);
@@ -980,14 +980,19 @@ function renderDonutChart(vendasPorPlano) {
     : 'var(--surface-hover) 0% 100%';
   document.getElementById('donutChart').style.background = `conic-gradient(${stops})`;
   document.getElementById('donutTotal').textContent = total;
+  document.getElementById('donutPeriod')?.replaceChildren(document.createTextNode(periodo?.mesNome && periodo?.ano
+    ? `${periodo.mesNome} ${periodo.ano}` : 'Período atual'));
   const criarItemLegenda = (p, i) => {
     const cor = p.cor || CORES[i % CORES.length];
     const pct = Math.round((p.vendas / divisor) * 100);
     return `
-    <div class="donut-legend-item">
-      <span class="donut-legend-dot" style="background:${cor}"></span>
-      <span class="donut-legend-nome">${p.nome}</span>
-      <span class="donut-legend-valor">${formatVendas(p.vendas)} · ${pct}%</span>
+    <div class="donut-legend-item" style="--plan-color:${cor};--plan-share:${pct}%;--plan-delay:${Math.min(i, 7) * 55}ms" aria-label="${escapeHtmlText(p.nome)}: ${formatVendas(p.vendas)} vendas, ${pct}% do total">
+      <div class="donut-legend-meta">
+        <span class="donut-legend-dot" aria-hidden="true"></span>
+        <span class="donut-legend-nome">${escapeHtmlText(p.nome)}</span>
+        <span class="donut-legend-valor">${formatVendas(p.vendas)} · ${pct}%</span>
+      </div>
+      <span class="donut-legend-track" aria-hidden="true"><span></span></span>
     </div>`;
   };
   const limiteVisivel = 8;
@@ -996,8 +1001,15 @@ function renderDonutChart(vendasPorPlano) {
   const detalhesRestantes = restantes.length
     ? `<details class="donut-legend-more"><summary>Ver outros ${restantes.length} planos</summary><div class="donut-legend-extra">${restantes.map((plano, indice) => criarItemLegenda(plano, indice + limiteVisivel)).join('')}</div></details>`
     : '';
-  document.getElementById('donutLegend').innerHTML = itensPrincipais + detalhesRestantes
-    || '<div style="font-size:0.78rem;color:var(--text-muted);">Sem dados.</div>';
+  const avisoForaFilial = Number(vendasForaFilial) > 0
+    ? `<span class="donut-excluded-note">${formatVendas(vendasForaFilial)} ${Number(vendasForaFilial) === 1 ? 'venda fora da filial' : 'vendas fora da filial'} · não contam na meta</span>`
+    : '';
+  const legendaVazia = planos.length
+    ? itensPrincipais + detalhesRestantes
+    : '<div class="donut-empty">Nenhuma venda válida para a meta neste período.</div>';
+  document.getElementById('donutLegend').innerHTML = `
+    <div class="donut-legend-header"><strong>Planos vendidos</strong>${avisoForaFilial}</div>
+    ${legendaVazia}`;
 }
 
 // ---------- Conquistas do mês de todas as filiais ----------
@@ -2353,42 +2365,29 @@ function processarDadosParaRender(cache) {
   // as vendas reais da semana atual (vendasSemana), sem depender de metas.
   const evolucaoSemana = calcularEvolucaoSemana(vendasSemana, vendasOrigemSemana, vendasFiliais, semana);
 
-  // Vendas por plano (donut) — identifica cada plano por plano_id +
-  // velocidade_mb (não só pelo nome, que se repete entre velocidades
-  // diferentes). A velocidade vem de "planos" (já carregado em cache,
-  // sem nova consulta ao Supabase), já que a view de vendas não a traz.
+  // Vendas por plano seguem o mesmo escopo do total usado na meta mensal:
+  // vendas fora da filial ficam separadas; vendas recebidas são incluídas.
   const CORES_PLANOS = [corTema('--accent', '#21d9ff'), corTema('--accent2', '#7c5cff'), '#ffc94d','#ff5f6e','#34d399','#f97316','#a78bfa','#fb7185'];
-  const planosMapa = {};
-  vendasMes.forEach(v => {
+  const planosMapa = new Map();
+  const registrarPlano = (v, quantidade = 1) => {
     const planoId = v.plano_id;
-    const planoNome = v.planos?.nome || planoId;
-    const planoInfo = (planos || []).find(p => p.id === planoId);
-    const velocidade = planoInfo ? planoInfo.velocidade_mb : null;
-    const chave = planoId; // continua 1 grupo por plano_id real (nunca por nome)
-    if (!planosMapa[chave]) {
-      const label = velocidade ? `${planoNome} ${velocidade} Mbps` : planoNome;
-      planosMapa[chave] = { nome: label, vendas: 0 };
-    }
-    planosMapa[chave].vendas++;
-  });
-  // Vendas de outras filiais PARA a nossa também representam vendas
-  // reais de plano para a nossa filial — somam aqui pela quantidade
-  // de cada registro (nunca pelos adicionais, que não são contados
-  // como venda de plano). O plano é identificado pelo mesmo plano_id
-  // e a velocidade vem do mesmo cache de "planos" já carregado.
-  (vendasFiliais || []).forEach(v => {
-    const planoId = v.plano_id;
-    const planoNome = v.plano_nome || planoId;
-    const planoInfo = (planos || []).find(p => p.id === planoId);
-    const velocidade = planoInfo ? planoInfo.velocidade_mb : null;
-    const chave = planoId;
-    if (!planosMapa[chave]) {
-      const label = velocidade ? `${planoNome} ${velocidade} Mbps` : planoNome;
-      planosMapa[chave] = { nome: label, vendas: 0 };
-    }
-    planosMapa[chave].vendas += Number(v.quantidade || 1);
-  });
-  const vendasPorPlano = Object.values(planosMapa).map((p, i) => ({ ...p, cor: CORES_PLANOS[i % CORES_PLANOS.length] }));
+    const planoInfo = (planos || []).find(p => String(p.id) === String(planoId));
+    const nomeBase = v.planos?.nome || v.plano_nome || (planoId != null ? `Plano ${planoId}` : 'Plano não identificado');
+    const velocidade = planoInfo?.velocidade_mb || v.velocidade_mb || null;
+    const planoNome = velocidade ? `${nomeBase} ${velocidade} Mbps` : nomeBase;
+    const chave = planoId != null ? String(planoId) : `sem-plano:${String(planoNome).trim().toLocaleLowerCase('pt-BR')}`;
+    const item = planosMapa.get(chave) || { nome: planoNome, vendas: 0 };
+    item.vendas += Number(quantidade || 0);
+    planosMapa.set(chave, item);
+  };
+  (vendasMes || []).filter(v => v.fora_filial !== true).forEach(v => registrarPlano(v));
+  // Vendas recebidas de outras filiais contam para a meta e para a
+  // distribuição por plano, usando a quantidade do registro recebido.
+  (vendasFiliais || []).forEach(v => registrarPlano(v, Number(v.quantidade || 1)));
+  const vendasPorPlano = [...planosMapa.values()]
+    .sort((a, b) => b.vendas - a.vendas || a.nome.localeCompare(b.nome, 'pt-BR'))
+    .map((p, i) => ({ ...p, cor: CORES_PLANOS[i % CORES_PLANOS.length] }));
+  const vendasForaFilialMes = (vendasMes || []).filter(v => v.fora_filial === true).length;
 
   // Totais mensais — meta GLOBAL da filial: vendas fora da filial
   // (de qualquer tipo de vendedor) NÃO contam aqui (diferente da
@@ -2468,7 +2467,7 @@ function processarDadosParaRender(cache) {
   return {
     extSem, intSem, extMes, intMes,
     totalSemana, totalMes, pctMensal, progressoMetaMensal, metaGlobal, lider,
-    evolucaoSemana, vendasPorPlano,
+    evolucaoSemana, vendasPorPlano, vendasForaFilialMes,
     metasFilial, metasRenovCancel, semana, mes,
     liderExternoSem, liderInternoSem, maiorEvolucao, maiorPct,
     vendaRecenteLabel,
@@ -2738,7 +2737,7 @@ function renderAll(cache) {
   else renderWeekProgress(d);
   renderRenovacaoCancelamento(d);
   renderEvolucaoChart(d.evolucaoSemana);
-  renderDonutChart(d.vendasPorPlano);
+  renderDonutChart(d.vendasPorPlano, d.vendasForaFilialMes, d.mes);
   renderConquistas();
 
   // Pódios: sempre dados reais do Supabase

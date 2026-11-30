@@ -53,7 +53,10 @@
     }
     if (sectionId === 'publicPlanSales') {
       const chart = section.querySelector('.donut-chart');
-      if (chart?.style.background) chart.classList.add('is-chart-visible');
+      if (chart?.style.background) {
+        chart.classList.add('is-chart-visible');
+        section.querySelector('.donut-legend')?.classList.add('is-chart-visible');
+      }
     }
   };
 
@@ -72,7 +75,10 @@
           }
         } else if (entry.target.id === 'publicPlanSales') {
           if (entry.isIntersecting) activateChart(entry.target.id);
-          else entry.target.querySelector('.donut-chart')?.classList.remove('is-chart-visible');
+          else {
+            entry.target.querySelector('.donut-chart')?.classList.remove('is-chart-visible');
+            entry.target.querySelector('.donut-legend')?.classList.remove('is-chart-visible');
+          }
         }
       });
     }, { threshold: 0.08, rootMargin: '0px 0px -7% 0px' });

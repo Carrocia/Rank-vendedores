@@ -144,7 +144,8 @@
     html.scroll-motion-ready #publicEvolution .evo-point { opacity: 1 !important; transform: translate(-50%,-50%) !important; transition: none !important; }
     html.scroll-motion-ready #publicEvolution .evo-point-value { opacity: 1 !important; transform: translate(-50%,-100%) !important; transition: none !important; }
     html.scroll-motion-ready #publicEvolution .evo-point-label { opacity: 1 !important; transform: translateX(-50%) !important; transition: none !important; }
-    html.scroll-motion-ready #publicPlanSales .donut-chart { opacity: 1 !important; transform: none !important; transition: none !important; }
+    html.scroll-motion-ready #publicPlanSales .donut-chart,
+    html.scroll-motion-ready #publicPlanSales .donut-legend-item { opacity: 1 !important; transform: none !important; transition: none !important; }
   }
   .monthly-team-pulse { display: grid; grid-template-columns: minmax(0, 1fr) minmax(140px, .65fr); align-items: center; gap: 18px; margin: 0 0 22px; padding: 16px 20px; border: 1px solid rgba(var(--accent-rgb),.2); border-radius: 15px; background: linear-gradient(100deg, rgba(var(--accent-rgb),.055), rgba(var(--accent2-rgb),.035)); }
   .monthly-team-pulse[hidden] { display: none; }
@@ -1213,34 +1214,47 @@
     text-transform: uppercase; letter-spacing: 0.4px; white-space: nowrap;
   }
 
-  /* ---------- Vendas por Tipo de Plano (donut) ---------- */
+  /* ---------- Vendas por plano ---------- */
+  .public-heading-icon { width:18px; height:18px; flex:0 0 auto; color:var(--accent); }
+  #publicPlanSales > h2 { margin-bottom:8px; }
+  #publicPlanSales > .public-section-lead { max-width:1240px; margin:0 auto 16px; }
   .donut-card {
-    display: flex; align-items: center; gap: 36px; flex-wrap: nowrap;
+    display: grid; grid-template-columns: 190px minmax(0,1fr); align-items: center; gap: 30px;
+    width: min(100%, 1280px); margin: 0 auto;
     background: linear-gradient(135deg, var(--surface), var(--surface-hover));
-    backdrop-filter: blur(14px); border: 1px solid var(--border); border-radius: var(--radius); padding: 28px;
+    backdrop-filter: blur(14px); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px 28px;
   }
-  .donut-wrap { flex-shrink: 0; }
+  .donut-wrap { display:grid; place-items:center; min-width:0; }
   .donut-chart {
-    position: relative; width: 180px; height: 180px; border-radius: 50%;
+    position: relative; width: 170px; height: 170px; border-radius: 50%;
     box-shadow: 0 0 26px var(--accent-glow);
   }
   html.scroll-motion-ready #publicPlanSales .donut-chart:not(.is-chart-visible) { opacity: 0; transform: scale(.94) rotate(-14deg); }
   html.scroll-motion-ready #publicPlanSales .donut-chart.is-chart-visible { opacity: 1; transform: none; transition: opacity 480ms ease, transform 700ms cubic-bezier(.22,1,.36,1); }
+  html.scroll-motion-ready #publicPlanSales .donut-legend-item { opacity:0; transform:translateY(9px); transition:opacity 320ms ease,transform 380ms cubic-bezier(.22,1,.36,1); }
+  html.scroll-motion-ready #publicPlanSales .donut-legend.is-chart-visible .donut-legend-item { opacity:1; transform:translateY(0); transition-delay:var(--plan-delay,0ms); }
   .donut-hole {
-    position: absolute; inset: 28px; border-radius: 50%; background: var(--bg);
+    position: absolute; inset: 26px; border-radius: 50%; background: var(--bg);
     display: flex; flex-direction: column; align-items: center; justify-content: center;
   }
-  .donut-total { font-size: 1.4rem; font-weight: 900; color: var(--heading-color); }
-  .donut-total-label { font-size: 0.6rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
-  .donut-legend { display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 0; }
-  .donut-legend-item { display: flex; align-items: center; gap: 10px; min-height: 23px; font-size: 0.8rem; }
-  .donut-legend-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
-  .donut-legend-nome { color: var(--heading-color); font-weight: 700; flex: 1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .donut-legend-valor { color: var(--text-muted); font-size: 0.72rem; white-space:nowrap; }
-  .donut-legend-more { border-top:1px solid var(--border); padding-top:8px; }
-  .donut-legend-more summary { width:fit-content; color:var(--accent); cursor:pointer; font-size:.74rem; font-weight:800; }
+  .donut-total { font-size: 1.65rem; font-weight: 900; color: var(--heading-color); line-height:1; }
+  .donut-total-label { max-width:76px; margin-top:5px; color: var(--text-muted); font-size: 0.56rem; font-weight:700; text-align:center; text-transform: uppercase; letter-spacing: 0.04em; line-height:1.35; }
+  .donut-legend { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-content:center; gap:10px 14px; min-width:0; }
+  .donut-legend-header { grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:30px; }
+  .donut-legend-header > strong { color:var(--heading-color); font-size:.86rem; }
+  .donut-excluded-note { padding:5px 10px; border:1px solid rgba(255,201,77,.22); border-radius:999px; background:rgba(255,201,77,.07); color:var(--text-muted); font-size:.68rem; font-weight:650; text-align:right; }
+  .donut-legend-item { display:grid; align-content:center; gap:7px; min-width:0; min-height:48px; padding:8px 10px; border:1px solid var(--border); border-radius:11px; background:rgba(255,255,255,.018); font-size:.78rem; }
+  .donut-legend-meta { display:grid; grid-template-columns:10px minmax(0,1fr) auto; align-items:center; gap:8px; min-width:0; }
+  .donut-legend-dot { width:9px; height:9px; border-radius:50%; background:var(--plan-color); box-shadow:0 0 9px color-mix(in srgb,var(--plan-color) 36%,transparent); }
+  .donut-legend-nome { overflow:hidden; color:var(--heading-color); font-weight:700; text-overflow:ellipsis; white-space:nowrap; }
+  .donut-legend-valor { color:var(--text-muted); font-size:.7rem; font-weight:700; white-space:nowrap; }
+  .donut-legend-track { display:block; height:3px; overflow:hidden; border-radius:99px; background:var(--border); }
+  .donut-legend-track > span { display:block; width:max(2px,var(--plan-share)); height:100%; border-radius:inherit; background:var(--plan-color); }
+  .donut-legend-more { grid-column:1/-1; padding-top:9px; border-top:1px solid var(--border); }
+  .donut-legend-more summary { width:fit-content; color:var(--accent); cursor:pointer; font-size:.72rem; font-weight:800; }
   .donut-legend-more summary:hover { color:var(--heading-color); }
-  .donut-legend-extra { display:flex; max-height:230px; flex-direction:column; gap:8px; overflow:auto; margin-top:8px; padding:2px 7px 2px 0; scrollbar-width:thin; }
+  .donut-legend-extra { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 14px; max-height:230px; overflow:auto; margin-top:9px; padding:2px 7px 2px 0; scrollbar-width:thin; }
+  .donut-empty { grid-column:1/-1; padding:18px 0; color:var(--text-muted); font-size:.8rem; }
 
   /* ---------- Conquistas mensais em carrossel ---------- */
   .conquistas-grid { min-width: 0; }
@@ -1276,6 +1290,9 @@
 
   @media (max-width: 900px) {
     .podium-cols, .ranking-full { grid-template-columns: 1fr; }
+    .donut-card { grid-template-columns: 170px minmax(0,1fr); gap:20px; padding:20px; }
+    .donut-legend { gap:8px; }
+    .donut-legend-item { padding:7px 8px; }
   }
 
   @media (max-width: 640px) {
@@ -1293,7 +1310,15 @@
     .week-progress-card { padding: 22px; gap: 20px; }
     .week-ring-wrap { width: 108px; height: 108px; }
     .week-atual { font-size: 1.9rem; }
-    .donut-card { padding: 22px; gap: 24px; flex-wrap: wrap; }
+    #publicPlanSales > h2 { gap:8px; margin-bottom:10px; }
+    #publicPlanSales > h2 .section-meta-pill { margin-left:0; }
+    .donut-card { width:100%; grid-template-columns:minmax(0,1fr); gap:18px; padding:18px; }
+    .donut-chart { width:148px; height:148px; }
+    .donut-hole { inset:23px; }
+    .donut-legend { grid-template-columns:minmax(0,1fr); gap:8px; }
+    .donut-legend-header { align-items:flex-start; flex-direction:column; gap:7px; }
+    .donut-excluded-note { text-align:left; }
+    .donut-legend-extra { grid-template-columns:minmax(0,1fr); }
     .evo-chart { height: 170px; }
   }
 
