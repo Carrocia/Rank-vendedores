@@ -1119,10 +1119,8 @@ async function preencherFichaAnalitica(selecionado, carreira, detalhesVendas = {
 async function gerarRelatorioAnaliticoPDF(evt, opcoes = {}) {
   const selecionado = opcoes.selecionado || obterPerfilAnaliticoSelecionado();
   const botao = opcoes.botao || evt?.currentTarget || document.getElementById('an-relatorio-pdf-btn');
-  if (!selecionado || (!botao && !opcoes.returnBlob && !opcoes.documento)) return null;
+  if (!selecionado || (!botao && !opcoes.returnBlob)) return null;
   let periodoFechado = document.getElementById('an-xp-period-status')?.textContent?.startsWith('Mês fechado') || false;
-  let docTrabalho = opcoes.documento || null;
-  let paginaInicialRelatorio = null;
   if (botao && !opcoes.silent) {
     botao.disabled = true;
     botao.textContent = 'Preparando relatório…';
@@ -1293,11 +1291,7 @@ async function gerarRelatorioAnaliticoPDF(evt, opcoes = {}) {
     });
 
     const { jsPDF } = window.jspdf;
-    const doc = opcoes.documento || new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-    docTrabalho = doc;
-    if (opcoes.documento && (!opcoes.primeiraPagina || doc.internal.getNumberOfPages() === 0)) doc.addPage();
-    paginaInicialRelatorio = doc.internal.getNumberOfPages();
-    doc.setPage(paginaInicialRelatorio);
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
     if (typeof doc.autoTable !== 'function') throw new Error('A tabela do PDF não carregou. Tente novamente.');
     const azul = [14, 69, 111], ciano = [20, 177, 213], tinta = [24, 43, 63], muted = [94, 113, 132], pale = [237, 246, 251], line = [211, 225, 235];
     const cabecalho = (titulo, subtitulo = '') => {
@@ -1744,7 +1738,7 @@ async function gerarRelatorioAnaliticoPDF(evt, opcoes = {}) {
       },
     });
     const totalPaginas = doc.internal.getNumberOfPages();
-    for (let pagina = paginaInicialRelatorio; pagina <= totalPaginas; pagina++) {
+    for (let pagina = 1; pagina <= totalPaginas; pagina++) {
       doc.setPage(pagina); doc.setDrawColor(...line); doc.line(16, 286, 194, 286);
       doc.setFont('helvetica', 'normal'); doc.setFontSize(6.5); doc.setTextColor(...muted);
       doc.text(`UNI INTERNET · ${periodoFechado ? 'FECHAMENTO' : 'PRÉVIA'} · VENDAS ATIVADAS · CANCELAMENTOS NÃO COMPÕEM OS TOTAIS`, 16, 291);
@@ -1753,16 +1747,12 @@ async function gerarRelatorioAnaliticoPDF(evt, opcoes = {}) {
     const seguro = String(vendedor.nome || 'colaborador').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '');
     const prefixoArquivo = periodoFechado ? 'Relatorio_Analitico' : 'Previa_Analitica';
     const nomeArquivo = `${prefixoArquivo}_${seguro}_${ano}-${String(mes).padStart(2, '0')}.pdf`;
-    if (opcoes.documento) return { periodoFechado };
     if (opcoes.returnBlob) return { blob: doc.output('blob'), nomeArquivo, periodoFechado };
     doc.save(nomeArquivo);
     showToast(periodoFechado ? 'Relatório analítico individual gerado.' : 'Prévia analítica individual gerada. Os dados podem mudar até o fechamento.', 'success');
   } catch (error) {
     console.error('[gerarRelatorioAnaliticoPDF]', error);
-    if (opcoes.documento && paginaInicialRelatorio != null) {
-      for (let pagina = docTrabalho.internal.getNumberOfPages(); pagina >= paginaInicialRelatorio; pagina--) docTrabalho.deletePage(pagina);
-    }
-    if (opcoes.returnBlob || opcoes.documento) throw error;
+    if (opcoes.returnBlob) throw error;
     showToast(error.message || 'Não foi possível gerar o relatório analítico.', 'error');
   } finally {
     if (botao && !opcoes.silent) {
@@ -2531,14 +2521,12 @@ async function exportarAnaliticaEquipe(tipo, evt) {
   try {
     if (status) status.textContent = 'Carregando os geradores…';
     await carregarLibsAdmin();
-    if (tipo === 'png' && typeof JSZip === 'undefined') throw new Error('Não foi possível carregar o compactador de arquivos.');
+    if (typeof JSZip === 'undefined') throw new Error('Não foi possível carregar o compactador de arquivos.');
     if (tipo === 'pdf' && !window.jspdf?.jsPDF) throw new Error('Não foi possível carregar o gerador de PDF.');
     if (tipo === 'png' && typeof html2canvas === 'undefined') throw new Error('Não foi possível carregar o gerador de imagens.');
     if (document.fonts?.ready) await document.fonts.ready;
 
-    const zip = tipo === 'png' ? new JSZip() : null;
-    const documentoPDF = tipo === 'pdf' ? new window.jspdf.jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' }) : null;
-    let relatoriosGerados = 0;
+    const zip = new JSZip();
     let periodoFechado = false;
     for (let index = 0; index < vendedores.length; index++) {
       const vendedor = vendedores[index];
@@ -2550,11 +2538,11 @@ async function exportarAnaliticaEquipe(tipo, evt) {
         let arquivo;
         if (tipo === 'pdf') {
           arquivo = await gerarRelatorioAnaliticoPDF(null, {
-            selecionado, documento: documentoPDF, primeiraPagina: relatoriosGerados === 0, silent: true,
+            selecionado, returnBlob: true, silent: true,
           });
-          if (!arquivo) throw new Error('Não foi possível montar o relatório deste colaborador.');
+          if (!arquivo?.blob || !arquivo?.nomeArquivo) throw new Error('Não foi possível montar o relatório deste colaborador.');
           periodoFechado = arquivo.periodoFechado;
-          relatoriosGerados++;
+          zip.file(`${String(index + 1).padStart(2, '0')}_${arquivo.nomeArquivo}`, arquivo.blob);
         } else {
           if (!seletor) throw new Error('O seletor de colaboradores não está disponível.');
           seletor.value = String(vendedor.id);
@@ -2570,31 +2558,15 @@ async function exportarAnaliticaEquipe(tipo, evt) {
       await new Promise(resolve => setTimeout(resolve, 0));
     }
     const chavePeriodo = chaveMesPeriodo(contextoAnaliticaSelecionado().mes || _cache.mes);
-    let arquivoFinal;
-    let nomeFinal;
-    let gerados;
-    if (tipo === 'pdf') {
-      if (!relatoriosGerados) throw new Error('Nenhum relatório PDF pôde ser gerado.');
-      const totalPaginas = documentoPDF.internal.getNumberOfPages();
-      for (let pagina = 1; pagina <= totalPaginas; pagina++) {
-        documentoPDF.setPage(pagina);
-        documentoPDF.setFillColor(255, 255, 255);
-        documentoPDF.rect(178, 287, 16, 8, 'F');
-        documentoPDF.setFont('helvetica', 'normal'); documentoPDF.setFontSize(6.5); documentoPDF.setTextColor(94, 113, 132);
-        documentoPDF.text(`${pagina} / ${totalPaginas}`, 194, 291, { align: 'right' });
-      }
-      arquivoFinal = documentoPDF.output('blob');
-      nomeFinal = `${periodoFechado ? 'Relatorios_Analiticos' : 'Previas_Analiticas'}_Equipe_${chavePeriodo}.pdf`;
-      gerados = relatoriosGerados;
-    } else {
-      if (!Object.keys(zip.files).length) throw new Error('Nenhuma ficha PNG pôde ser gerada.');
-      if (status) status.textContent = 'Compactando as fichas PNG…';
-      arquivoFinal = await zip.generateAsync({ type: 'blob' }, progresso => {
-        if (status) status.textContent = `Compactando as fichas PNG… ${Math.round(progresso.percent)}%`;
-      });
-      nomeFinal = `Fichas_Analiticas_Equipe_${chavePeriodo}.zip`;
-      gerados = Object.keys(zip.files).length;
-    }
+    if (!Object.keys(zip.files).length) throw new Error(`Nenhum arquivo ${tipo.toUpperCase()} pôde ser gerado.`);
+    if (status) status.textContent = 'Compactando os arquivos…';
+    const arquivoFinal = await zip.generateAsync({ type: 'blob' }, progresso => {
+      if (status) status.textContent = `Compactando os arquivos… ${Math.round(progresso.percent)}%`;
+    });
+    const nomeFinal = tipo === 'pdf'
+      ? `${periodoFechado ? 'Relatorios_Analiticos' : 'Previas_Analiticas'}_Equipe_${chavePeriodo}.zip`
+      : `Fichas_Analiticas_Equipe_${chavePeriodo}.zip`;
+    const gerados = Object.keys(zip.files).length;
     const url = URL.createObjectURL(arquivoFinal);
     const link = document.createElement('a');
     link.href = url;
@@ -2603,8 +2575,8 @@ async function exportarAnaliticaEquipe(tipo, evt) {
     setTimeout(() => URL.revokeObjectURL(url), 30000);
 
     if (status) status.textContent = erros.length
-      ? `${gerados} ${tipo === 'pdf' ? 'relatórios' : 'fichas'} gerados; ${erros.length} falharam: ${erros.join(', ')}.`
-      : `${gerados} ${tipo === 'pdf' ? 'relatórios no PDF' : 'fichas PNG'} para ${vendedores.length} colaboradores.`;
+      ? `${gerados} ${tipo === 'pdf' ? 'PDFs individuais' : 'fichas'} gerados; ${erros.length} falharam: ${erros.join(', ')}.`
+      : `${gerados} ${tipo === 'pdf' ? 'PDFs individuais' : 'fichas PNG'} para ${vendedores.length} colaboradores.`;
     showToast(erros.length
       ? `${gerados} perfis foram exportados; ${erros.length} colaborador(es) falharam. Confira o resumo na tela.`
       : `Exportação concluída: ${gerados} perfis da equipe.`, erros.length ? 'warning' : 'success');
@@ -2623,7 +2595,7 @@ async function exportarAnaliticaEquipe(tipo, evt) {
     controlesExportacao.forEach((item, index) => { item.disabled = controlesDesativadosAntes[index]; });
     if (grade) grade.inert = gradeInerteAntes;
     botoes.forEach(item => { item.disabled = false; });
-    if (botao) botao.textContent = botao.id === 'an-bulk-pdf-btn' ? 'PDF completo da equipe' : 'Fichas PNG · ZIP';
+    if (botao) botao.textContent = botao.id === 'an-bulk-pdf-btn' ? 'PDFs individuais · ZIP' : 'Fichas PNG · ZIP';
   }
 }
 
