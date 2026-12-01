@@ -410,8 +410,7 @@ async function alterarPeriodoCelebracoes(chave) {
   } finally { if (input) input.disabled = false; }
 }
 
-function obterPerfilAnaliticoSelecionado() {
-  const id = document.getElementById('an-vendedor-select')?.value;
+function obterPerfilAnaliticoPorId(id) {
   const contexto = contextoAnaliticaSelecionado();
   if (!id || !contexto.d) return null;
   const cadastro = (contexto.vendedores || []).find(item => String(item.id) === String(id));
@@ -425,6 +424,10 @@ function obterPerfilAnaliticoSelecionado() {
   const metasRenovacao = (contexto.cache.metasRenovacaoIndividual || [])
     .find(item => String(item.vendedor_id) === String(id)) || {};
   return { vendedor, cadastro, rank, renovacao, metasVendas, metasRenovacao, tipo: vendedor.tipo || cadastro?.tipo || 'interno' };
+}
+
+function obterPerfilAnaliticoSelecionado() {
+  return obterPerfilAnaliticoPorId(document.getElementById('an-vendedor-select')?.value);
 }
 
 function renderizarProgressoMetasFicha(vendas, metas = {}, tipo = 'interno', metaFallback = 0) {
@@ -815,7 +818,7 @@ async function renderizarAnaliticaPerfis() {
   else { profile.hidden = true; modal.hidden = true; document.body.classList.remove('an-modal-open'); }
 }
 
-async function renderizarPerfilAnalitico(token = ++_analiticaRenderToken) {
+async function renderizarPerfilAnalitico(token = ++_analiticaRenderToken, { quiet = false } = {}) {
   const selecionado = obterPerfilAnaliticoSelecionado();
   const profile = document.getElementById('an-profile');
   const modal = document.getElementById('an-profile-modal');
@@ -1032,10 +1035,12 @@ async function renderizarPerfilAnalitico(token = ++_analiticaRenderToken) {
   }
   if (status && !status.textContent.startsWith('Não foi possível')) status.textContent = '';
   await preencherFichaAnalitica(selecionado, carreira, detalhesVendas, leituraXPmensal, mesAnalitico);
-  profile.hidden = false;
-  modal.hidden = false;
-  document.body.classList.add('an-modal-open');
-  modal.querySelector('[data-an-close]:not(.an-modal-backdrop)')?.focus({ preventScroll: true });
+  if (!quiet) {
+    profile.hidden = false;
+    modal.hidden = false;
+    document.body.classList.add('an-modal-open');
+    modal.querySelector('[data-an-close]:not(.an-modal-backdrop)')?.focus({ preventScroll: true });
+  }
 }
 
 async function preencherFichaAnalitica(selecionado, carreira, detalhesVendas = {}, leituraXPmensal = null, mesAnalitico = contextoAnaliticaSelecionado().mes) {
@@ -1111,13 +1116,17 @@ async function preencherFichaAnalitica(selecionado, carreira, detalhesVendas = {
   if (rankMensal) card.dataset.rank = String(rankMensal).toLowerCase(); else delete card.dataset.rank;
 }
 
-async function gerarRelatorioAnaliticoPDF(evt) {
-  const selecionado = obterPerfilAnaliticoSelecionado();
-  const botao = evt?.currentTarget || document.getElementById('an-relatorio-pdf-btn');
-  if (!selecionado || !botao) return;
+async function gerarRelatorioAnaliticoPDF(evt, opcoes = {}) {
+  const selecionado = opcoes.selecionado || obterPerfilAnaliticoSelecionado();
+  const botao = opcoes.botao || evt?.currentTarget || document.getElementById('an-relatorio-pdf-btn');
+  if (!selecionado || (!botao && !opcoes.returnBlob && !opcoes.documento)) return null;
   let periodoFechado = document.getElementById('an-xp-period-status')?.textContent?.startsWith('Mês fechado') || false;
-  botao.disabled = true;
-  botao.textContent = 'Preparando relatório…';
+  let docTrabalho = opcoes.documento || null;
+  let paginaInicialRelatorio = null;
+  if (botao && !opcoes.silent) {
+    botao.disabled = true;
+    botao.textContent = 'Preparando relatório…';
+  }
   try {
     if (typeof window.jspdf === 'undefined' || !window.jspdf.jsPDF) await carregarLibsAdmin();
     if (typeof window.jspdf === 'undefined' || !window.jspdf.jsPDF) throw new Error('A biblioteca de PDF não carregou. Tente novamente.');
@@ -1284,7 +1293,11 @@ async function gerarRelatorioAnaliticoPDF(evt) {
     });
 
     const { jsPDF } = window.jspdf;
-    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const doc = opcoes.documento || new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    docTrabalho = doc;
+    if (opcoes.documento && (!opcoes.primeiraPagina || doc.internal.getNumberOfPages() === 0)) doc.addPage();
+    paginaInicialRelatorio = doc.internal.getNumberOfPages();
+    doc.setPage(paginaInicialRelatorio);
     if (typeof doc.autoTable !== 'function') throw new Error('A tabela do PDF não carregou. Tente novamente.');
     const azul = [14, 69, 111], ciano = [20, 177, 213], tinta = [24, 43, 63], muted = [94, 113, 132], pale = [237, 246, 251], line = [211, 225, 235];
     const cabecalho = (titulo, subtitulo = '') => {
@@ -1731,7 +1744,7 @@ async function gerarRelatorioAnaliticoPDF(evt) {
       },
     });
     const totalPaginas = doc.internal.getNumberOfPages();
-    for (let pagina = 1; pagina <= totalPaginas; pagina++) {
+    for (let pagina = paginaInicialRelatorio; pagina <= totalPaginas; pagina++) {
       doc.setPage(pagina); doc.setDrawColor(...line); doc.line(16, 286, 194, 286);
       doc.setFont('helvetica', 'normal'); doc.setFontSize(6.5); doc.setTextColor(...muted);
       doc.text(`UNI INTERNET · ${periodoFechado ? 'FECHAMENTO' : 'PRÉVIA'} · VENDAS ATIVADAS · CANCELAMENTOS NÃO COMPÕEM OS TOTAIS`, 16, 291);
@@ -1739,17 +1752,26 @@ async function gerarRelatorioAnaliticoPDF(evt) {
     }
     const seguro = String(vendedor.nome || 'colaborador').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '');
     const prefixoArquivo = periodoFechado ? 'Relatorio_Analitico' : 'Previa_Analitica';
-    doc.save(`${prefixoArquivo}_${seguro}_${ano}-${String(mes).padStart(2, '0')}.pdf`);
+    const nomeArquivo = `${prefixoArquivo}_${seguro}_${ano}-${String(mes).padStart(2, '0')}.pdf`;
+    if (opcoes.documento) return { periodoFechado };
+    if (opcoes.returnBlob) return { blob: doc.output('blob'), nomeArquivo, periodoFechado };
+    doc.save(nomeArquivo);
     showToast(periodoFechado ? 'Relatório analítico individual gerado.' : 'Prévia analítica individual gerada. Os dados podem mudar até o fechamento.', 'success');
   } catch (error) {
     console.error('[gerarRelatorioAnaliticoPDF]', error);
+    if (opcoes.documento && paginaInicialRelatorio != null) {
+      for (let pagina = docTrabalho.internal.getNumberOfPages(); pagina >= paginaInicialRelatorio; pagina--) docTrabalho.deletePage(pagina);
+    }
+    if (opcoes.returnBlob || opcoes.documento) throw error;
     showToast(error.message || 'Não foi possível gerar o relatório analítico.', 'error');
   } finally {
-    botao.disabled = false;
-    botao.textContent = periodoFechado ? 'Relatório final em PDF' : 'Prévia do mês em PDF';
-    botao.title = periodoFechado
-      ? 'Baixar o relatório individual deste mês fechado.'
-      : 'Baixar prévia individual; os dados podem mudar até o fechamento do mês.';
+    if (botao && !opcoes.silent) {
+      botao.disabled = false;
+      botao.textContent = periodoFechado ? 'Relatório final em PDF' : 'Prévia do mês em PDF';
+      botao.title = periodoFechado
+        ? 'Baixar o relatório individual deste mês fechado.'
+        : 'Baixar prévia individual; os dados podem mudar até o fechamento do mês.';
+    }
   }
 }
 
@@ -2449,14 +2471,17 @@ async function gerarRelatorioGerencialRegionalPDF(evt) {
   }
 }
 
-async function gerarFichaAnalitica(evt) {
-  const selecionado = obterPerfilAnaliticoSelecionado();
-  if (!selecionado) { showToast('Selecione um colaborador antes de gerar a ficha.', 'warning'); return; }
-  const btn = evt?.currentTarget || document.getElementById('an-gerar-btn');
+async function gerarFichaAnalitica(evt, opcoes = {}) {
+  const selecionado = opcoes.selecionado || obterPerfilAnaliticoSelecionado();
+  if (!selecionado) {
+    if (!opcoes.returnBlob) showToast('Selecione um colaborador antes de gerar a ficha.', 'warning');
+    return null;
+  }
+  const btn = opcoes.botao || evt?.currentTarget || document.getElementById('an-gerar-btn');
   const original = btn?.innerHTML;
-  if (btn) { btn.disabled = true; btn.textContent = 'Gerando ficha…'; }
+  if (btn && !opcoes.silent) { btn.disabled = true; btn.textContent = 'Gerando ficha…'; }
   try {
-    await renderizarPerfilAnalitico();
+    if (!opcoes.skipRender) await renderizarPerfilAnalitico(undefined, { quiet: Boolean(opcoes.quiet) });
     if (typeof html2canvas === 'undefined') await carregarLibsAdmin();
     if (typeof html2canvas === 'undefined') throw new Error('A biblioteca de imagem não carregou.');
     if (document.fonts?.ready) await document.fonts.ready;
@@ -2464,18 +2489,142 @@ async function gerarFichaAnalitica(evt) {
     const canvas = await html2canvas(document.getElementById('an-card'), { backgroundColor:null, scale:2, useCORS:true, allowTaint:false, imageTimeout:10000 });
     const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
     if (!blob) throw new Error('Não foi possível converter a ficha em PNG.');
-    const link = document.createElement('a');
     const seguro = String(selecionado.vendedor.nome || 'colaborador').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '');
-    link.href = URL.createObjectURL(blob);
     const chavePeriodo = chaveMesPeriodo(contextoAnaliticaSelecionado().mes || _cache.mes);
-    link.download = `Ficha_Desempenho_${seguro}_${chavePeriodo}.png`;
+    const nomeArquivo = `Ficha_Desempenho_${seguro}_${chavePeriodo}.png`;
+    if (opcoes.returnBlob) return { blob, nomeArquivo };
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = nomeArquivo;
     document.body.appendChild(link); link.click(); link.remove();
     setTimeout(() => URL.revokeObjectURL(link.href), 30000);
     showToast('Ficha analítica gerada.', 'success');
   } catch (error) {
     console.error('[gerarFichaAnalitica]', error);
+    if (opcoes.returnBlob) throw error;
     showToast(error.message || 'Não foi possível gerar a ficha.', 'error');
-  } finally { if (btn) { btn.disabled = false; btn.innerHTML = original; } }
+  } finally { if (btn && !opcoes.silent) { btn.disabled = false; btn.innerHTML = original; } }
+}
+
+async function exportarAnaliticaEquipe(tipo, evt) {
+  const botoes = [document.getElementById('an-bulk-pdf-btn'), document.getElementById('an-bulk-png-btn')].filter(Boolean);
+  const botao = evt?.currentTarget || botoes.find(item => item.id === (tipo === 'pdf' ? 'an-bulk-pdf-btn' : 'an-bulk-png-btn'));
+  const status = document.getElementById('an-bulk-status');
+  const vendedores = [..._analiticaVendedores];
+  if (!vendedores.length) {
+    showToast('Não há colaboradores participantes para exportar neste período.', 'warning');
+    return;
+  }
+
+  const seletor = document.getElementById('an-vendedor-select');
+  const idSelecionadoAntes = seletor?.value || '';
+  const controlesExportacao = [document.getElementById('an-period-select'), document.getElementById('an-busca')].filter(Boolean);
+  const controlesDesativadosAntes = controlesExportacao.map(item => item.disabled);
+  const grade = document.getElementById('an-roster-grid');
+  const gradeInerteAntes = grade?.inert || false;
+  const erros = [];
+  botoes.forEach(item => { item.disabled = true; });
+  controlesExportacao.forEach(item => { item.disabled = true; });
+  if (grade) grade.inert = true;
+  if (botao) botao.textContent = 'Preparando arquivos…';
+
+  try {
+    if (status) status.textContent = 'Carregando os geradores…';
+    await carregarLibsAdmin();
+    if (tipo === 'png' && typeof JSZip === 'undefined') throw new Error('Não foi possível carregar o compactador de arquivos.');
+    if (tipo === 'pdf' && !window.jspdf?.jsPDF) throw new Error('Não foi possível carregar o gerador de PDF.');
+    if (tipo === 'png' && typeof html2canvas === 'undefined') throw new Error('Não foi possível carregar o gerador de imagens.');
+    if (document.fonts?.ready) await document.fonts.ready;
+
+    const zip = tipo === 'png' ? new JSZip() : null;
+    const documentoPDF = tipo === 'pdf' ? new window.jspdf.jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' }) : null;
+    let relatoriosGerados = 0;
+    let periodoFechado = false;
+    for (let index = 0; index < vendedores.length; index++) {
+      const vendedor = vendedores[index];
+      const selecionado = obterPerfilAnaliticoPorId(vendedor.id);
+      if (!selecionado) { erros.push(vendedor.nome); continue; }
+      if (status) status.textContent = `Gerando ${tipo.toUpperCase()} ${index + 1} de ${vendedores.length}: ${vendedor.nome}…`;
+      if (botao) botao.textContent = `Gerando ${index + 1}/${vendedores.length}…`;
+      try {
+        let arquivo;
+        if (tipo === 'pdf') {
+          arquivo = await gerarRelatorioAnaliticoPDF(null, {
+            selecionado, documento: documentoPDF, primeiraPagina: relatoriosGerados === 0, silent: true,
+          });
+          if (!arquivo) throw new Error('Não foi possível montar o relatório deste colaborador.');
+          periodoFechado = arquivo.periodoFechado;
+          relatoriosGerados++;
+        } else {
+          if (!seletor) throw new Error('O seletor de colaboradores não está disponível.');
+          seletor.value = String(vendedor.id);
+          await renderizarPerfilAnalitico(undefined, { quiet: true });
+          arquivo = await gerarFichaAnalitica(null, { selecionado, returnBlob: true, skipRender: true, silent: true });
+          if (!arquivo?.blob || !arquivo?.nomeArquivo) throw new Error('A ficha não foi gerada.');
+          zip.file(`${String(index + 1).padStart(2, '0')}_${arquivo.nomeArquivo}`, arquivo.blob);
+        }
+      } catch (error) {
+        console.warn(`[exportarAnaliticaEquipe] falha ao gerar ${tipo} para ${vendedor.nome}:`, error);
+        erros.push(vendedor.nome);
+      }
+      await new Promise(resolve => setTimeout(resolve, 0));
+    }
+    const chavePeriodo = chaveMesPeriodo(contextoAnaliticaSelecionado().mes || _cache.mes);
+    let arquivoFinal;
+    let nomeFinal;
+    let gerados;
+    if (tipo === 'pdf') {
+      if (!relatoriosGerados) throw new Error('Nenhum relatório PDF pôde ser gerado.');
+      const totalPaginas = documentoPDF.internal.getNumberOfPages();
+      for (let pagina = 1; pagina <= totalPaginas; pagina++) {
+        documentoPDF.setPage(pagina);
+        documentoPDF.setFillColor(255, 255, 255);
+        documentoPDF.rect(178, 287, 16, 8, 'F');
+        documentoPDF.setFont('helvetica', 'normal'); documentoPDF.setFontSize(6.5); documentoPDF.setTextColor(94, 113, 132);
+        documentoPDF.text(`${pagina} / ${totalPaginas}`, 194, 291, { align: 'right' });
+      }
+      arquivoFinal = documentoPDF.output('blob');
+      nomeFinal = `${periodoFechado ? 'Relatorios_Analiticos' : 'Previas_Analiticas'}_Equipe_${chavePeriodo}.pdf`;
+      gerados = relatoriosGerados;
+    } else {
+      if (!Object.keys(zip.files).length) throw new Error('Nenhuma ficha PNG pôde ser gerada.');
+      if (status) status.textContent = 'Compactando as fichas PNG…';
+      arquivoFinal = await zip.generateAsync({ type: 'blob' }, progresso => {
+        if (status) status.textContent = `Compactando as fichas PNG… ${Math.round(progresso.percent)}%`;
+      });
+      nomeFinal = `Fichas_Analiticas_Equipe_${chavePeriodo}.zip`;
+      gerados = Object.keys(zip.files).length;
+    }
+    const url = URL.createObjectURL(arquivoFinal);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = nomeFinal;
+    document.body.appendChild(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+
+    if (status) status.textContent = erros.length
+      ? `${gerados} ${tipo === 'pdf' ? 'relatórios' : 'fichas'} gerados; ${erros.length} falharam: ${erros.join(', ')}.`
+      : `${gerados} ${tipo === 'pdf' ? 'relatórios no PDF' : 'fichas PNG'} para ${vendedores.length} colaboradores.`;
+    showToast(erros.length
+      ? `${gerados} perfis foram exportados; ${erros.length} colaborador(es) falharam. Confira o resumo na tela.`
+      : `Exportação concluída: ${gerados} perfis da equipe.`, erros.length ? 'warning' : 'success');
+  } catch (error) {
+    console.error('[exportarAnaliticaEquipe]', error);
+    if (status) status.textContent = error.message || 'Não foi possível exportar os arquivos.';
+    showToast(error.message || 'Não foi possível exportar os arquivos da equipe.', 'error');
+  } finally {
+    if (seletor) {
+      seletor.value = idSelecionadoAntes;
+      if (idSelecionadoAntes) {
+        try { await renderizarPerfilAnalitico(undefined, { quiet: true }); }
+        catch (error) { console.warn('[exportarAnaliticaEquipe] não foi possível restaurar o perfil aberto:', error); }
+      }
+    }
+    controlesExportacao.forEach((item, index) => { item.disabled = controlesDesativadosAntes[index]; });
+    if (grade) grade.inert = gradeInerteAntes;
+    botoes.forEach(item => { item.disabled = false; });
+    if (botao) botao.textContent = botao.id === 'an-bulk-pdf-btn' ? 'PDF completo da equipe' : 'Fichas PNG · ZIP';
+  }
 }
 
 // Este script é carregado antes do HTML da área administrativa. Use delegação

@@ -31,7 +31,7 @@
 <!-- Bibliotecas de exportação (Excel, PDF e imagem): carregadas sob demanda quando o painel ADM abre — ver carregarLibsAdmin() -->
 <link rel="stylesheet" href="assets/css/site.css?v=20261130-plan-mix-v1">
 
-  <link rel="stylesheet" id="adm-styles" href="assets/css/admin.css?v=20261130-regional-manager-pdf-v1">
+  <link rel="stylesheet" id="adm-styles" href="assets/css/admin.css?v=20261201-analytics-bulk-v1">
 
 <!-- ═══════════════════════════════════════════════════════════════
      CARD "PAINEL DE DESEMPENHO" — visual só, gerado pelo ADM (botão
@@ -362,7 +362,7 @@
   <script src="assets/js/supabase-admin.js?v=20261117-regional-seller-management-v1"></script>
   <script src="assets/js/admin-reports.js?v=20261108-split-v2"></script>
   <script src="assets/js/admin-sales.js?v=20261117-regional-seller-management-v1"></script>
-  <script src="assets/js/admin-analytics.js?v=20261130-regional-manager-pdf-v3"></script>
+  <script src="assets/js/admin-analytics.js?v=20261201-analytics-bulk-v1"></script>
   <script src="assets/js/admin-operations.js?v=20261108-pending-counts-v1"></script>
   <script src="assets/js/admin-opa.js?v=20261109-opa-summary-v5"></script>
   <script src="assets/js/admin-celebrations.js?v=20261108-month-picker-v1"></script>
@@ -1038,6 +1038,11 @@
             <select id="an-vendedor-select" class="an-hidden-select" aria-hidden="true" tabindex="-1"><option value="">Selecione um colaborador</option></select>
             <div class="an-period-block"><label class="adm-card-eyebrow" for="an-period-select">PERÍODO ANALISADO</label><input id="an-period-select" class="an-period-select" type="month" min="2026-10" aria-label="Selecionar mês da análise" onchange="alterarPeriodoAnalitica(this.value)"><div class="an-period" id="an-periodo" aria-live="polite">—</div></div>
             <div class="an-report-action"><button type="button" class="adm-btn adm-btn-primary an-report-generate" id="an-gerencial-pdf-btn" onclick="gerarRelatorioGerencialRegionalPDF(event)">Gerar relatório gerencial</button><small>PDF · mês selecionado e comparação</small></div>
+            <div class="an-bulk-actions" aria-label="Exportar relatórios de todos os colaboradores">
+              <button type="button" class="adm-btn an-bulk-button" id="an-bulk-pdf-btn" onclick="exportarAnaliticaEquipe('pdf', event)">PDF completo da equipe</button>
+              <button type="button" class="adm-btn an-bulk-button" id="an-bulk-png-btn" onclick="exportarAnaliticaEquipe('png', event)">Fichas PNG · ZIP</button>
+              <small id="an-bulk-status" aria-live="polite">Um PDF com todos os perfis; fichas PNG em arquivo compactado.</small>
+            </div>
             <div class="an-roster-summary" id="an-roster-summary" aria-live="polite">Carregando equipe…</div>
           </div>
           <div class="an-roster-grid" id="an-roster-grid" aria-live="polite"></div>
