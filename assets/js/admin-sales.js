@@ -1375,6 +1375,12 @@ function renderAdmVendedoresTable(d) {
 
   const linhas = todos.map(v => {
     const tr = document.createElement('tr');
+    const metaIndividual = (_cache.metas || []).find(item => String(item.vendedor_id) === String(v.id));
+    // Na tabela da equipe, internos devem ser comparados com a meta principal
+    // M1; o agrupamento do ranking usa M3 para exibir a primeira etapa.
+    const metaExibida = v.tipo === 'interno'
+      ? Number(metaIndividual?.meta_m1 || 0)
+      : Number(metaIndividual?.meta_vendas ?? v.meta ?? 0);
 
     const fotoTd = document.createElement('td');
     const foto = v.foto_url || PHOTOS[v.slug] || '';
@@ -1410,14 +1416,16 @@ function renderAdmVendedoresTable(d) {
     tipoTd.appendChild(tipo);
 
     const metaTd = document.createElement('td');
-    metaTd.textContent = v.meta ? `${v.meta} vendas` : 'Sem meta cadastrada';
+    metaTd.textContent = metaExibida > 0
+      ? `${metaExibida} vendas${v.tipo === 'interno' ? ' · M1' : ''}`
+      : v.tipo === 'interno' ? 'Sem meta M1 cadastrada' : 'Sem meta cadastrada';
 
     const vendasTd = document.createElement('td');
     vendasTd.textContent = String(v.vendas);
 
     const pctTd = document.createElement('td');
-    if (v.meta) {
-      const pct = Math.round((v.vendas / v.meta) * 100);
+    if (metaExibida > 0) {
+      const pct = Math.round((v.vendas / metaExibida) * 100);
       const pctBarra = Math.max(0, Math.min(100, pct));
       pctTd.innerHTML = `<div class="vt-pct-wrap"><div class="vt-pct-bar"><div class="vt-pct-bar-fill" style="width:${pctBarra}%"></div></div><span>${pct}%</span></div>`;
     } else {
