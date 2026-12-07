@@ -1766,6 +1766,61 @@ html::-webkit-scrollbar-thumb:hover { background:rgba(255,255,255,.34); }
 /* Login, diálogos, menu de seleção e notificações */
 .adm-overlay.active { animation: admOverlayIn .18s ease-out both; }
 @keyframes admOverlayIn { from { opacity: 0; } to { opacity: 1; } }
+.adm-overlay.active #adm-panel { animation: admPanelIn .42s cubic-bezier(.22,1,.36,1) both; }
+.adm-overlay.active .adm-sidebar { animation: admSurfaceIn .48s cubic-bezier(.22,1,.36,1) .04s both; }
+.adm-section.active > .adm-section-title { animation: admHeadingIn .42s cubic-bezier(.22,1,.36,1) both; }
+.adm-section.active > .adm-page-lead { animation: admSurfaceIn .46s cubic-bezier(.22,1,.36,1) .04s both; }
+.adm-section.active > .adm-form-card,
+.adm-section.active > .adm-dashboard-intro,
+.adm-section.active > .adm-dashboard-attention,
+.adm-section.active > .adm-dashboard-lower-grid,
+.adm-section.active > .adm-dashboard-highlights,
+.adm-section.active > .adm-stats-row,
+.adm-section.active > .adm-table-wrap,
+.adm-section.active > .adm-rede-alert-card,
+.adm-section.active > .adm-vendedores-inativos,
+.adm-section.active > .adm-vendedores-toolbar,
+.adm-section.active > .adm-form-grid,
+.adm-section.active > .adm-meta-group,
+.adm-section.active > .adm-report-card {
+  animation: admSurfaceIn .5s cubic-bezier(.22,1,.36,1) .08s both;
+}
+.adm-section.active .adm-dashboard-kpis > .adm-stat-card,
+.adm-section.active .adm-stats-row > .adm-stat-card {
+  animation: admSurfaceIn .48s cubic-bezier(.22,1,.36,1) both;
+}
+.adm-section.active .adm-dashboard-kpis > .adm-stat-card:nth-child(1),
+.adm-section.active .adm-stats-row > .adm-stat-card:nth-child(1) { animation-delay: .08s; }
+.adm-section.active .adm-dashboard-kpis > .adm-stat-card:nth-child(2),
+.adm-section.active .adm-stats-row > .adm-stat-card:nth-child(2) { animation-delay: .13s; }
+.adm-section.active .adm-dashboard-kpis > .adm-stat-card:nth-child(3),
+.adm-section.active .adm-stats-row > .adm-stat-card:nth-child(3) { animation-delay: .18s; }
+.adm-section.active .adm-dashboard-kpis > .adm-stat-card:nth-child(4),
+.adm-section.active .adm-stats-row > .adm-stat-card:nth-child(4) { animation-delay: .23s; }
+.adm-section.active .adm-dashboard-kpis > .adm-stat-card:nth-child(5),
+.adm-section.active .adm-stats-row > .adm-stat-card:nth-child(5) { animation-delay: .28s; }
+.adm-section.active .adm-dashboard-kpis > .adm-stat-card:nth-child(6),
+.adm-section.active .adm-stats-row > .adm-stat-card:nth-child(6) { animation-delay: .33s; }
+.adm-section.active .adm-dashboard-lower-grid > .adm-dashboard-panel { animation: admSurfaceIn .52s cubic-bezier(.22,1,.36,1) .2s both; }
+.adm-section.active .adm-dashboard-lower-grid > .adm-dashboard-panel:nth-child(2) { animation-delay: .28s; }
+.adm-section.active .adm-dashboard-highlights > .adm-dashboard-highlight-card { animation: admSurfaceIn .5s cubic-bezier(.22,1,.36,1) .24s both; }
+.adm-section.active .adm-dashboard-highlights > .adm-dashboard-highlight-card:nth-child(2) { animation-delay: .31s; }
+.adm-section.active .adm-dashboard-highlights > .adm-dashboard-highlight-card:nth-child(3) { animation-delay: .38s; }
+.adm-section.active .adm-dashboard-day-track > span {
+  transform: scaleY(0);
+  transform-origin: center bottom;
+  animation: admChartBarIn .7s cubic-bezier(.22,1,.36,1) .35s both;
+}
+.adm-section.active .adm-dashboard-day:nth-child(2) .adm-dashboard-day-track > span { animation-delay: .4s; }
+.adm-section.active .adm-dashboard-day:nth-child(3) .adm-dashboard-day-track > span { animation-delay: .45s; }
+.adm-section.active .adm-dashboard-day:nth-child(4) .adm-dashboard-day-track > span { animation-delay: .5s; }
+.adm-section.active .adm-dashboard-day:nth-child(5) .adm-dashboard-day-track > span { animation-delay: .55s; }
+.adm-section.active .adm-dashboard-day:nth-child(6) .adm-dashboard-day-track > span { animation-delay: .6s; }
+.adm-section.active .adm-dashboard-day:nth-child(7) .adm-dashboard-day-track > span { animation-delay: .65s; }
+@keyframes admPanelIn { from { opacity: 0; transform: translateY(12px) scale(.995); } to { opacity: 1; transform: none; } }
+@keyframes admHeadingIn { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: none; } }
+@keyframes admSurfaceIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes admChartBarIn { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 .an-modal-backdrop, .ixc-edit-backdrop { background: rgba(5,7,12,.76); backdrop-filter: blur(10px); }
 .an-profile-dialog, .ixc-edit-dialog { border-color: var(--adm-border); border-radius: 19px; background: #151922; box-shadow: 0 26px 80px rgba(0,0,0,.45); }
 .an-profile-header { border-color: var(--adm-border); border-radius: 14px; background: #1a1f29; }
@@ -1780,7 +1835,13 @@ body.adm-modal-open .toast-close { border-radius: 6px; }
 
 @media (prefers-reduced-motion: reduce) {
   .adm-overlay.active { animation: none; }
-  .adm-section.active { animation: none; }
+  .adm-overlay.active #adm-panel,
+  .adm-overlay.active .adm-sidebar,
+  .adm-section.active,
+  .adm-section.active *,
+  .adm-section.active::before,
+  .adm-section.active::after { animation: none !important; }
+  .adm-section.active .adm-dashboard-day-track > span { transform: none; }
   .adm-month-popover { animation: none; }
   .adm-stat-card, .adm-meta-group, .adm-report-card, .adm-btn, .adm-dashboard-action,
   .adm-sidebar-toggle, .adm-dashboard-week-arrow, .adm-nav-item, .tema-opt { transition: none; }
