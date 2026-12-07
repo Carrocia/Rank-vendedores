@@ -789,7 +789,7 @@ document.getElementById('adm-login-form').addEventListener('submit', async event
     const painelPronto = adm_showPanel();
     await new Promise(resolve => window.setTimeout(resolve, 380));
     adm_hideLogin();
-    await new Promise(resolve => window.setTimeout(resolve, 280));
+    await new Promise(resolve => window.setTimeout(resolve, 800));
     painelOverlay.classList.add('adm-panel-entered');
     painelOverlay.classList.remove('adm-transitioning-in');
     await painelPronto;
