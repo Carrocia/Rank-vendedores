@@ -292,12 +292,15 @@ function adm_unlockBackgroundScrollIfClosed() {
 
 function adm_showLogin() {
   adm_lockBackgroundScroll();
-  document.getElementById('adm-login-overlay').classList.add('active');
+  const overlay = document.getElementById('adm-login-overlay');
+  overlay.classList.remove('is-closing');
+  overlay.classList.add('active');
   document.getElementById('adm-login-error').classList.remove('visible');
 }
 
 function adm_hideLogin() {
-  document.getElementById('adm-login-overlay').classList.remove('active');
+  const overlay = document.getElementById('adm-login-overlay');
+  overlay.classList.remove('active', 'is-closing');
   adm_unlockBackgroundScrollIfClosed();
 }
 

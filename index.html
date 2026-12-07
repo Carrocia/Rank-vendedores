@@ -31,7 +31,7 @@
 <!-- Bibliotecas de exportação (Excel, PDF e imagem): carregadas sob demanda quando o painel ADM abre — ver carregarLibsAdmin() -->
 <link rel="stylesheet" href="assets/css/site.css?v=20261130-plan-mix-v1">
 
-  <link rel="stylesheet" id="adm-styles" href="assets/css/admin.css?v=20261207-adm-motion-v2">
+  <link rel="stylesheet" id="adm-styles" href="assets/css/admin.css?v=20261207-login-glass-v1">
 
 <!-- ═══════════════════════════════════════════════════════════════
      CARD "PAINEL DE DESEMPENHO" — visual só, gerado pelo ADM (botão
@@ -378,24 +378,38 @@
      ═══════════════════════════════════════════════════════════════ -->
 <div class="adm-overlay" id="adm-login-overlay">
   <div class="adm-card" id="adm-login">
-          <div class="adm-login-logo">
-      <div class="adm-login-icon"><svg class="adm-icon" aria-hidden="true"><use href="#adm-icon-lock"/></svg></div>
-      <h2>Painel Administrativo</h2>
-      <span>UNI Internet — Filial <span id="filial-atual-admin-nome">Alta Floresta D'Oeste</span></span>
-    </div>
-    <form id="adm-login-form" autocomplete="on">
-      <div class="adm-field">
-        <label for="adm-email">E-mail</label>
-        <input type="email" id="adm-email" name="username" placeholder="seu@email.com" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+    <section class="adm-login-welcome" aria-label="Acesso administrativo UNI Internet">
+      <div class="adm-login-brand"><span class="adm-login-brand-mark">U</span><span>UNI <small>INTERNET</small></span></div>
+      <div class="adm-login-copy">
+        <span class="adm-login-eyebrow">GESTÃO COMERCIAL</span>
+        <h2>Seu time.<br>Em movimento.</h2>
+        <p>Acompanhe resultados, metas e a operação da sua regional em um só lugar.</p>
       </div>
-      <div class="adm-field">
-        <label for="adm-password">Senha</label>
-        <input type="password" id="adm-password" name="password" placeholder="••••••••" autocomplete="current-password" required>
+      <div class="adm-login-secure"><svg class="adm-icon" aria-hidden="true"><use href="#adm-icon-lock"/></svg><span>Acesso seguro<br><strong id="filial-atual-admin-nome">Alta Floresta D'Oeste</strong></span></div>
+      <span class="adm-login-orbit adm-login-orbit-one" aria-hidden="true"></span>
+      <span class="adm-login-orbit adm-login-orbit-two" aria-hidden="true"></span>
+    </section>
+    <section class="adm-login-form-panel">
+      <div class="adm-login-heading">
+        <span class="adm-login-eyebrow">BEM-VINDO DE VOLTA</span>
+        <h3>Painel administrativo</h3>
+        <p>Entre com suas credenciais para continuar.</p>
       </div>
-      <div class="adm-error" id="adm-login-error">E-mail ou senha incorretos.</div>
-      <button type="submit" class="adm-btn adm-btn-primary" id="adm-login-btn">Entrar</button>
-      <button type="button" class="adm-btn adm-btn-secondary" id="adm-login-back">Voltar</button>
-    </form>
+      <form id="adm-login-form" autocomplete="on">
+        <div class="adm-field">
+          <label for="adm-email">E-mail</label>
+          <input type="email" id="adm-email" name="username" placeholder="seu@email.com" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+        </div>
+        <div class="adm-field">
+          <label for="adm-password">Senha</label>
+          <input type="password" id="adm-password" name="password" placeholder="••••••••" autocomplete="current-password" required>
+        </div>
+        <div class="adm-error" id="adm-login-error">E-mail ou senha incorretos.</div>
+        <button type="submit" class="adm-btn adm-btn-primary" id="adm-login-btn">Entrar no painel <span aria-hidden="true">→</span></button>
+        <button type="button" class="adm-btn adm-btn-secondary" id="adm-login-back">Voltar ao ranking</button>
+      </form>
+      <div class="adm-login-footnote"><span aria-hidden="true"></span> Ambiente administrativo protegido</div>
+    </section>
   </div>
 </div>
 

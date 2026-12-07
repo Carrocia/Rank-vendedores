@@ -777,8 +777,16 @@ document.getElementById('adm-login-form').addEventListener('submit', async event
     // Recarrega vendas com a view security_invoker para que as políticas
     // regionais do administrador se apliquem também aos dados do painel.
     await carregarDados();
+    const loginOverlay = document.getElementById('adm-login-overlay');
+    const painelOverlay = document.getElementById('adm-panel-overlay');
+    loginOverlay.classList.add('is-closing');
+    painelOverlay.classList.add('adm-transitioning-in');
+    const painelPronto = adm_showPanel();
+    await new Promise(resolve => window.setTimeout(resolve, 240));
     adm_hideLogin();
-    await adm_showPanel();
+    await new Promise(resolve => window.setTimeout(resolve, 280));
+    painelOverlay.classList.remove('adm-transitioning-in');
+    await painelPronto;
     document.getElementById('adm-user-info').innerHTML = `<svg class="adm-icon adm-icon--small" aria-hidden="true"><use href="#adm-icon-user"></use></svg><span>${email}</span>`;
   } catch (err) {
     errEl.textContent = err.message.includes('permissão')
