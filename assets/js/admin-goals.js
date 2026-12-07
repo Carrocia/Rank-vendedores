@@ -770,10 +770,15 @@ document.getElementById('adm-login-form').addEventListener('submit', async event
 
   btn.textContent = 'Entrando…';
   btn.classList.add('adm-loading');
+  btn.disabled = true;
   errEl.classList.remove('visible');
+  const progressEl = document.getElementById('adm-login-progress');
+  if (progressEl) progressEl.textContent = 'Verificando suas credenciais…';
 
   try {
     await loginAdmin(email, password);
+    btn.textContent = 'Carregando painel…';
+    if (progressEl) progressEl.textContent = 'Sincronizando os dados da regional…';
     // Recarrega vendas com a view security_invoker para que as políticas
     // regionais do administrador se apliquem também aos dados do painel.
     await carregarDados();
@@ -785,6 +790,7 @@ document.getElementById('adm-login-form').addEventListener('submit', async event
     await new Promise(resolve => window.setTimeout(resolve, 380));
     adm_hideLogin();
     await new Promise(resolve => window.setTimeout(resolve, 280));
+    painelOverlay.classList.add('adm-panel-entered');
     painelOverlay.classList.remove('adm-transitioning-in');
     await painelPronto;
     document.getElementById('adm-user-info').innerHTML = `<svg class="adm-icon adm-icon--small" aria-hidden="true"><use href="#adm-icon-user"></use></svg><span>${email}</span>`;
@@ -796,8 +802,10 @@ document.getElementById('adm-login-form').addEventListener('submit', async event
         : 'E-mail ou senha incorretos.';
     errEl.classList.add('visible');
   } finally {
-    btn.textContent = 'Entrar';
+    btn.innerHTML = 'Entrar no painel <span aria-hidden="true">→</span>';
     btn.classList.remove('adm-loading');
+    btn.disabled = false;
+    if (progressEl) progressEl.textContent = 'Ambiente administrativo protegido';
   }
 });
 

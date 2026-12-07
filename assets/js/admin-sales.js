@@ -333,6 +333,7 @@ function carregarLibsAdmin() {
 async function adm_showPanel() {
   adm_lockBackgroundScroll();
   const painelOverlay = document.getElementById('adm-panel-overlay');
+  painelOverlay.classList.remove('adm-panel-entered');
   const painelConteudo = document.querySelector('#adm-panel .adm-panel-inner');
   painelOverlay.scrollTop = 0;
   if (painelConteudo) painelConteudo.scrollTop = 0;
@@ -957,7 +958,7 @@ async function criarAdminRegional(event) {
 }
 
 function adm_hidePanel() {
-  document.getElementById('adm-panel-overlay').classList.remove('active');
+  document.getElementById('adm-panel-overlay').classList.remove('active', 'adm-panel-entered', 'adm-transitioning-in');
   adm_unlockBackgroundScrollIfClosed();
 }
 
