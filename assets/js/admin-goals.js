@@ -782,7 +782,7 @@ document.getElementById('adm-login-form').addEventListener('submit', async event
     loginOverlay.classList.add('is-closing');
     painelOverlay.classList.add('adm-transitioning-in');
     const painelPronto = adm_showPanel();
-    await new Promise(resolve => window.setTimeout(resolve, 240));
+    await new Promise(resolve => window.setTimeout(resolve, 380));
     adm_hideLogin();
     await new Promise(resolve => window.setTimeout(resolve, 280));
     painelOverlay.classList.remove('adm-transitioning-in');
