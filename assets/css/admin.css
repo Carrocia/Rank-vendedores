@@ -1836,24 +1836,35 @@ body.adm-modal-open .toast-close { border-radius: 6px; }
 #adm-login-overlay {
   isolation: isolate;
   overflow: hidden;
+  perspective: 1350px;
+  perspective-origin: 50% 46%;
   background: radial-gradient(ellipse at 50% 45%, color-mix(in srgb, var(--accent) 12%, transparent), rgba(4,7,13,.88) 70%);
 }
 #adm-login-overlay::before,
 #adm-login-overlay::after {
   position: absolute;
   z-index: 0;
-  top: 0;
-  bottom: 0;
-  width: 50.1%;
+  top: 50%;
+  left: 50%;
+  width: min(78vmin, 660px);
+  aspect-ratio: 1;
   content: "";
   pointer-events: none;
-  background: linear-gradient(145deg, color-mix(in srgb, var(--surface-solid) 76%, #14202a), #0a1019 72%);
-  box-shadow: 0 0 48px rgba(0,0,0,.22);
+  border: 1px solid rgba(var(--accent-rgb),.38);
+  border-radius: 50%;
+  opacity: 0;
+  transform: translate(-50%,-50%) scale(.08) rotate(-30deg);
 }
-#adm-login-overlay::before { left: 0; border-right: 1px solid rgba(var(--accent-rgb),.18); }
-#adm-login-overlay::after { right: 0; border-left: 1px solid rgba(var(--accent-rgb),.18); }
-#adm-login-overlay.active::before { animation: admLoginDoorLeft .76s cubic-bezier(.16,1,.3,1) both; }
-#adm-login-overlay.active::after { animation: admLoginDoorRight .76s cubic-bezier(.16,1,.3,1) both; }
+#adm-login-overlay::before {
+  background: radial-gradient(circle, rgba(var(--accent-rgb),.17), rgba(var(--accent2-rgb),.055) 38%, transparent 68%);
+  box-shadow: 0 0 52px rgba(var(--accent-rgb),.2), inset 0 0 48px rgba(var(--accent-rgb),.08), 0 0 0 14px rgba(var(--accent-rgb),.035), 0 0 0 34px rgba(var(--accent2-rgb),.025);
+}
+#adm-login-overlay::after { width: min(91vmin, 780px); border-color: rgba(var(--accent2-rgb),.34); box-shadow: 0 0 0 1px rgba(var(--accent2-rgb),.07), 0 0 55px rgba(var(--accent2-rgb),.13); }
+#adm-login-overlay.active::before { animation: admLoginPortalOpen .92s cubic-bezier(.16,1,.3,1) both; }
+#adm-login-overlay.active::after { animation: admLoginPortalOrbit 1.16s cubic-bezier(.16,1,.3,1) .06s both; }
+#adm-login-overlay.is-closing { z-index: 901; background: transparent; backdrop-filter: none; pointer-events: none; }
+#adm-login-overlay.is-closing::before { animation: admLoginPortalClose .36s ease-in both; }
+#adm-login-overlay.is-closing::after { animation: admLoginPortalClose .4s ease-in both; }
 #adm-login {
   position: relative;
   z-index: 1;
@@ -1867,10 +1878,11 @@ body.adm-modal-open .toast-close { border-radius: 6px; }
   background: linear-gradient(145deg, color-mix(in srgb, var(--surface-solid) 83%, #15212b), rgba(11,16,25,.96));
   box-shadow: 0 34px 100px rgba(0,0,0,.54), 0 0 65px rgba(var(--accent-rgb),.09), inset 0 1px rgba(255,255,255,.07);
   backdrop-filter: blur(24px);
-  animation: admLoginCardIn .78s cubic-bezier(.16,1,.3,1) .12s both;
-  transition: opacity .36s ease, transform .36s cubic-bezier(.22,1,.36,1), filter .36s ease;
+  transform-style: preserve-3d;
+  animation: admLoginCardIn .94s cubic-bezier(.16,1,.3,1) .08s both;
+  transition: opacity .38s ease, transform .38s cubic-bezier(.22,1,.36,1), filter .38s ease;
 }
-#adm-login-overlay.is-closing #adm-login { opacity: 0; transform: translateY(8px) scale(.99); filter: blur(2px); }
+#adm-login-overlay.is-closing #adm-login { animation: none; opacity: 0; transform: translateY(8px) translateZ(-180px) rotateX(4deg) rotateY(-12deg) scale(.86); filter: blur(3px); }
 .adm-login-welcome {
   position: relative;
   display: flex;
@@ -1925,9 +1937,15 @@ body.adm-modal-open .toast-close { border-radius: 6px; }
 @keyframes admLoginAmbient { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
 @keyframes admLoginOrbit { from { transform: translate3d(0,0,0) scale(1); } to { transform: translate3d(-10px,8px,0) scale(1.035); } }
 @keyframes admLoginSpinner { to { transform: rotate(360deg); } }
-@keyframes admLoginDoorLeft { from { transform: translateX(0); } to { transform: translateX(-102%); } }
-@keyframes admLoginDoorRight { from { transform: translateX(0); } to { transform: translateX(102%); } }
-@keyframes admLoginCardIn { from { opacity: 0; transform: translateY(10px) scale(.99); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes admLoginPortalOpen { 0% { opacity: 0; transform: translate(-50%,-50%) scale(.08) rotate(-30deg); } 38% { opacity: .8; } 100% { opacity: 0; transform: translate(-50%,-50%) scale(1.45) rotate(18deg); } }
+@keyframes admLoginPortalOrbit { 0% { opacity: 0; transform: translate(-50%,-50%) scale(.06) rotate(40deg); } 42% { opacity: .55; } 100% { opacity: 0; transform: translate(-50%,-50%) scale(1.3) rotate(-28deg); } }
+@keyframes admLoginPortalClose { to { opacity: 0; transform: translate(-50%,-50%) scale(.62) rotate(24deg); } }
+@keyframes admLoginCardIn {
+  0% { opacity: 0; transform: translateY(28px) translateZ(-220px) rotateX(9deg) rotateY(-11deg) scale(.84); }
+  58% { opacity: 1; transform: translateY(-4px) translateZ(15px) rotateX(-.7deg) rotateY(.8deg) scale(1.012); }
+  82% { opacity: 1; transform: translateY(2px) translateZ(-4px) rotateX(.25deg) rotateY(-.2deg) scale(.998); }
+  100% { opacity: 1; transform: translateY(0) translateZ(0) rotateX(0) rotateY(0) scale(1); }
+}
 @keyframes admPanelPortal { 0% { opacity: 0; transform: scale(.65); } 30% { opacity: .8; } 100% { opacity: 0; transform: scale(1.18); } }
 @keyframes admPanelReveal {
   0% { opacity: 0; transform: translateY(38px) translateZ(-170px) rotateX(7deg) scale(.94); }
@@ -1953,6 +1971,11 @@ body.adm-modal-open .toast-close { border-radius: 6px; }
   .adm-login-footnote { margin-top: 17px; }
 }
 
+@media (min-width: 721px) {
+  body .page-shell { transform-origin: 50% 0%; transition: transform .82s cubic-bezier(.18,.86,.22,1), filter .82s ease; }
+  body.adm-modal-open .page-shell { transform: perspective(1550px) translate3d(0,18px,-95px) rotateX(1deg) scale(.965); filter: brightness(.58) blur(.7px); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .adm-overlay.active { animation: none; }
   #adm-login-overlay.active::before, #adm-login-overlay.active::after,
@@ -1961,6 +1984,8 @@ body.adm-modal-open .toast-close { border-radius: 6px; }
   #adm-panel-overlay.adm-transitioning-in::before,
   #adm-panel-overlay.adm-transitioning-in #adm-panel { animation: none !important; transition: none !important; }
   #adm-panel-overlay.adm-transitioning-in::before { opacity: 0; }
+  body .page-shell { transition: none !important; }
+  body.adm-modal-open .page-shell { transform: none; filter: none; }
   #adm-login-overlay.is-closing #adm-login { opacity: 0; }
   .adm-overlay.active #adm-panel,
   .adm-section.active,
