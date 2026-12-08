@@ -1,0 +1,201 @@
+/* Uni · linguagem visual do produto
+   Camada visual compartilhada pelo painel público e pelo ADM. Mantém os
+   seletores de conteúdo e as regras de negócio existentes. */
+:root {
+  --ui-radius-sm: 12px;
+  --ui-radius-md: 18px;
+  --ui-radius-lg: 26px;
+  --ui-ease: cubic-bezier(.2,.75,.25,1);
+  --ui-shadow: 0 18px 54px rgba(0,0,0,.22);
+}
+
+html, body { scroll-behavior: smooth; }
+body {
+  background: var(--bg);
+  letter-spacing: -.012em;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+.bg-fx .orb { filter: blur(86px); opacity: .18; }
+.bg-fx .orb-1 { width: 520px; height: 520px; top: -260px; left: -220px; }
+.bg-fx .orb-2 { width: 480px; height: 480px; bottom: -270px; right: -220px; }
+.bg-fx .grid {
+  opacity: .42;
+  mask-image: linear-gradient(to bottom, rgba(0,0,0,.75), transparent 78%);
+}
+
+/* Cabeçalho público: identidade Uni com profundidade mais contida. */
+.page-shell { max-width: 1640px; padding-top: 94px; }
+.hero-panel {
+  min-height: 172px;
+  padding: clamp(24px,3vw,42px);
+  border-radius: var(--ui-radius-lg);
+  border-color: color-mix(in srgb, var(--border) 72%, var(--accent) 28%);
+  background:
+    radial-gradient(ellipse at 12% 0%, rgba(var(--accent-rgb),.12), transparent 42%),
+    radial-gradient(ellipse at 96% 100%, rgba(var(--accent2-rgb),.11), transparent 40%),
+    linear-gradient(145deg, color-mix(in srgb,var(--surface-solid) 92%,transparent), color-mix(in srgb,var(--surface-hover) 86%,transparent));
+  box-shadow: var(--ui-shadow), inset 0 1px rgba(255,255,255,.055);
+  backdrop-filter: blur(22px) saturate(1.15);
+}
+.hero-panel::before { opacity: .46; }
+.hero-panel::after { opacity: .25; }
+.header-logo { width: 84px; }
+.header-copy h1 { letter-spacing: -.055em; line-height: 1.04; }
+.header-copy p { max-width: 620px; font-size: .9rem; }
+.header-week-card, .header-kpis {
+  border-color: color-mix(in srgb,var(--border) 75%,var(--accent) 25%);
+  background: color-mix(in srgb,var(--surface-solid) 78%,transparent);
+  box-shadow: inset 0 1px rgba(255,255,255,.045);
+}
+
+/* Navegação persistente: leve, compacta e clara. */
+.public-section-nav {
+  top: 72px;
+  gap: 3px;
+  padding: 5px;
+  border-radius: 16px;
+  border-color: color-mix(in srgb,var(--border) 75%,var(--accent) 25%);
+  background: color-mix(in srgb,var(--surface-solid) 84%,transparent);
+  box-shadow: 0 12px 36px rgba(0,0,0,.16);
+  backdrop-filter: blur(22px) saturate(1.2);
+}
+.public-section-nav a { padding: 9px 13px; font-size: .7rem; transition: color .22s var(--ui-ease), background .22s var(--ui-ease), transform .22s var(--ui-ease); }
+.public-section-nav a:hover { transform: translateY(-1px); }
+.public-section-nav a[aria-current="location"] { background: rgba(var(--accent-rgb),.15); }
+.page-scroll-progress { height: 3px; }
+.tab-bar {
+  gap: 3px;
+  padding: 5px;
+  border-radius: 15px;
+  background: color-mix(in srgb,var(--surface-solid) 86%,transparent);
+  box-shadow: inset 0 1px rgba(255,255,255,.04);
+}
+.tab-button { border-radius: 11px; padding: 10px 18px; transition: color .2s ease,background .2s ease,box-shadow .2s ease,transform .2s var(--ui-ease); }
+.tab-button.active { background: linear-gradient(120deg,var(--accent),color-mix(in srgb,var(--accent) 64%,var(--accent2))); box-shadow: 0 6px 18px rgba(var(--accent-rgb),.18); }
+.tab-button:hover:not(.active) { background: rgba(255,255,255,.045); }
+
+/* Hierarquia de seções e painéis. */
+.podium-section { margin-bottom: clamp(38px,5vw,68px); }
+.podium-section h2, .churn-panel-title {
+  margin-bottom: 18px;
+  font-size: clamp(1rem,1.25vw,1.16rem);
+  letter-spacing: -.035em;
+}
+.podium-section h2::before {
+  width: 3px;
+  height: 18px;
+  box-shadow: 0 0 15px var(--accent-glow);
+}
+.section-meta-pill { border-radius: 999px; padding: 6px 11px; }
+.goal-card, .ranking-full-group, .mural-card, .monthly-team-pulse,
+.churn-panel, .meta-filial-card, .week-progress-card, .opa-summary-panel,
+.podium-cols > *, .ranking-full {
+  border-color: color-mix(in srgb,var(--border) 78%,var(--accent) 22%);
+}
+.goal-card, .ranking-full-group, .meta-filial-card, .week-progress-card,
+.churn-panel, .opa-summary-panel, .ranking-full-group {
+  border-radius: var(--ui-radius-md);
+  background: linear-gradient(145deg, rgba(255,255,255,.035), transparent 52%), var(--surface);
+  box-shadow: 0 14px 38px rgba(0,0,0,.11), inset 0 1px rgba(255,255,255,.035);
+}
+.goal-card { padding: clamp(22px,3vw,34px); }
+.ranking-full-group { padding: 22px; }
+.mural-card { border-radius: 15px; background: color-mix(in srgb,var(--surface) 92%,transparent); }
+.mural-card:hover { transform: translateY(-2px); box-shadow: 0 12px 30px rgba(0,0,0,.16); }
+.monthly-team-pulse { border-radius: 16px; }
+.podium { gap: clamp(12px,2vw,24px); }
+.podium-stand { transition: transform .38s var(--ui-ease); }
+.podium-stand:hover { transform: translateY(-5px); }
+.podium-base { box-shadow: inset 0 1px rgba(255,255,255,.22), 0 12px 30px rgba(0,0,0,.16); }
+.ranking-full-row { border-radius: 12px; transition: background .2s ease, transform .2s var(--ui-ease); }
+.ranking-full-row:hover { transform: translateX(2px); }
+
+/* Gráficos: moldura silenciosa, legenda e detalhes com contraste consistente. */
+#publicEvolution svg, #publicPlanSales svg,
+.evolution-chart, .plan-sales-chart, .chart-card {
+  border-radius: var(--ui-radius-md);
+}
+.evo-point, .chart-point { transition: r .2s ease, filter .2s ease; }
+.evo-point:hover, .chart-point:hover { filter: drop-shadow(0 0 5px var(--accent-glow)); }
+
+/* Painel ADM: mesmo sistema de superfícies, sem alterar a porta/login 3D. */
+#adm-panel-overlay {
+  background:
+    radial-gradient(ellipse at 10% 0%, rgba(var(--accent-rgb),.08), transparent 36%),
+    rgba(5,7,12,.88);
+  backdrop-filter: blur(18px) saturate(1.08);
+}
+.adm-panel-inner { gap: 18px; }
+.adm-sidebar {
+  top: 20px;
+  border-radius: 20px;
+  border-color: rgba(226,232,240,.1);
+  background: linear-gradient(160deg,rgba(255,255,255,.035),transparent 45%),#11151e;
+  box-shadow: 0 18px 48px rgba(0,0,0,.24), inset 0 1px rgba(255,255,255,.04);
+}
+.adm-nav-item { border-radius: 12px; transition: color .2s ease,background .2s ease,transform .2s var(--ui-ease); }
+.adm-nav-item:hover { transform: translateX(2px); }
+.adm-nav-item.active { background: linear-gradient(100deg,rgba(var(--accent-rgb),.15),rgba(var(--accent-rgb),.035)); }
+.adm-content { min-width: 0; }
+.adm-section-title { letter-spacing: -.045em; font-size: clamp(1.25rem,2vw,1.65rem); }
+.adm-page-lead { max-width: 920px; line-height: 1.7; }
+.adm-card:not(#adm-login), .adm-form-card, .adm-dashboard-panel,
+.adm-meta-group, .adm-report-card, .adm-ranking-item,
+.adm-vendedores-inativos, .adm-totalizer-card, .adm-readonly-note,
+.adm-empty-panel {
+  border-radius: var(--ui-radius-md);
+  box-shadow: 0 14px 38px rgba(0,0,0,.14), inset 0 1px rgba(255,255,255,.035);
+}
+.adm-card:not(#adm-login), .adm-form-card, .adm-dashboard-panel,
+.adm-meta-group, .adm-report-card, .adm-ranking-item {
+  background-image: linear-gradient(145deg,rgba(255,255,255,.035),transparent 55%);
+}
+.adm-card-heading { padding-bottom: 18px; }
+.adm-card-heading-icon { border-radius: 14px; }
+.adm-btn, .adm-dashboard-action { transition: transform .2s var(--ui-ease),box-shadow .2s ease,background .2s ease; }
+.adm-btn:hover:not(:disabled), .adm-dashboard-action:hover:not(:disabled) { transform: translateY(-1px); }
+.adm-field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),
+.adm-field select, .adm-field textarea, .an-period-select {
+  border-radius: 12px;
+  transition: border-color .2s ease,box-shadow .2s ease,background .2s ease;
+}
+.adm-table-wrap { overflow: auto; border: 1px solid var(--adm-border); border-radius: 15px; }
+.adm-table-wrap table { border-collapse: separate; border-spacing: 0; }
+.adm-table-wrap thead th { background: #171d28; color: #aebbd0; }
+.adm-table-wrap tbody tr { transition: background .18s ease; }
+.adm-table-wrap tbody tr:hover { background: rgba(var(--accent-rgb),.035); }
+.adm-table-wrap tbody tr:last-child td { border-bottom: 0; }
+.adm-section.active { animation-duration: .3s; }
+.adm-dashboard-intro { box-shadow: inset 0 1px rgba(255,255,255,.045); }
+.adm-help-details { transition: border-color .2s ease,background .2s ease; }
+.adm-btn { border-radius: 12px; }
+
+/* Movimento sempre curto e opcional; o painel de login mantém sua entrada própria. */
+@media (prefers-reduced-motion: no-preference) {
+  .goal-card, .ranking-full-group, .mural-card, .adm-stat-card, .adm-report-card {
+    transition: border-color .24s ease, box-shadow .24s ease, transform .28s var(--ui-ease);
+  }
+  .goal-card:hover, .ranking-full-group:hover, .adm-stat-card:hover, .adm-report-card:hover {
+    border-color: color-mix(in srgb,var(--accent) 38%,var(--border));
+    box-shadow: 0 18px 44px rgba(0,0,0,.17), 0 0 0 1px rgba(var(--accent-rgb),.045);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html, body { scroll-behavior: auto; }
+  .adm-nav-item:hover, .ranking-full-row:hover, .mural-card:hover { transform: none; }
+}
+@media (max-width: 900px) {
+  .page-shell { padding-inline: 22px; }
+  .public-section-nav { top: 64px; }
+  .adm-panel-inner { gap: 12px; }
+}
+@media (max-width: 640px) {
+  .page-shell { padding-top: 76px; padding-inline: 14px; }
+  .hero-panel { border-radius: 20px; }
+  .public-section-nav { display: none; }
+  .podium-section { margin-bottom: 36px; }
+  .goal-card { border-radius: 18px; }
+  .adm-panel-inner { gap: 10px; }
+  .adm-sidebar { border-radius: 16px; }
+}
