@@ -45,7 +45,7 @@
       .eq('filial_id', Number(window.FILIAL_ATUAL_ID)).eq('mes', month).eq('ano', year);
     if (error) {
       console.error('[admin-opa] loadMonth', error);
-      body.innerHTML = '<tr><td colspan="6" class="adm-inline-status">Não foi possível carregar. Execute a versão atualizada de supabase/atendimentos-opa.sql.</td></tr>';
+      body.innerHTML = '<tr><td colspan="6" class="adm-inline-status">Não foi possível carregar os resultados. Verifique sua conexão e tente novamente. Se o problema continuar, avise a equipe responsável.</td></tr>';
       setStatus('Falha ao carregar dados do Opa.', true);
       return;
     }

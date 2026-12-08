@@ -930,7 +930,7 @@ async function renderizarPerfilAnalitico(token = ++_analiticaRenderToken, { quie
           opaStats.innerHTML = '<article><span>Atendimentos contabilizados</span><strong>—</strong></article><article><span>Encerrados</span><strong>—</strong></article><article><span>Transferidos</span><strong>—</strong></article><article><span>Iniciados</span><strong>—</strong></article>';
         } else if (!opaData) {
           opaSummary.textContent = `Ainda não há resultados do Opa lançados para ${mesAnalitico.mesNome || 'este mês'}.`;
-          opaStats.innerHTML = '<article><span>Atendimentos contabilizados</span><strong>0</strong></article><article><span>Encerrados</span><strong>0</strong></article><article><span>Transferidos</span><strong>0</strong></article><article><span>Iniciados</span><strong>0</strong></article>';
+          opaStats.innerHTML = '<article><span>Atendimentos contabilizados</span><strong>—</strong></article><article><span>Encerrados</span><strong>—</strong></article><article><span>Transferidos</span><strong>—</strong></article><article><span>Iniciados</span><strong>—</strong></article>';
         } else {
           const iniciados = Number(opaData.iniciados || 0);
           const encerrados = Number(opaData.encerrados || 0);
@@ -1490,7 +1490,8 @@ async function gerarRelatorioAnaliticoPDF(evt, opcoes = {}) {
     const origemRows = [
       ['Da própria regional', contagemOrigem.propria_regional, 'Sim'],
       ['Da própria regional, para outra filial', contagemOrigem.outra_regional_destino, externo ? 'Não' : 'Sim'],
-      ['Fora da regional / originada em outra regional', contagemOrigem.fora_filial + contagemOrigem.outra_regional_origem, externo ? 'Não' : 'Sim'],
+      ['Fora da área atendida pela filial', contagemOrigem.fora_filial, externo ? 'Não' : 'Sim'],
+      ['Originada em outra regional', contagemOrigem.outra_regional_origem, externo ? 'Não' : 'Sim'],
       ['Origem ou destino sem identificação', contagemOrigem.origem_indefinida, externo ? 'Não' : 'Sim'],
     ].filter(([, quantidade]) => Number(quantidade) > 0);
     origemRows.push(
@@ -1504,8 +1505,8 @@ async function gerarRelatorioAnaliticoPDF(evt, opcoes = {}) {
     });
     y = doc.lastAutoTable.finalY + 3;
     textoQuebrado(externo
-      ? 'Para vendedor externo, a meta considera apenas vendas sem marcação de fora da filial, com origem e destino na própria regional. As demais aparecem no total, mas ficam fora da meta individual.'
-      : 'Para vendedor interno, todas as vendas atribuídas ao perfil entram na meta, inclusive vendas para outra filial e vendas marcadas fora da filial.',
+      ? 'Para vendedores externos, a meta considera apenas vendas dentro da área atendida e destinadas à própria filial. As demais aparecem no relatório, mas ficam fora da meta individual.'
+      : 'Para vendedores internos, todas as vendas atribuídas ao perfil entram na meta, inclusive as destinadas a outra filial e as realizadas fora da área atendida pela filial.',
     16, y + 1, 178, 6.5);
     y += 9;
     if (y > 185) { doc.addPage(); cabecalho('Suas vendas no mês', `${String(nomeMes).toLocaleUpperCase('pt-BR')} ${ano} · resultado individual`); y = 54; }
@@ -1721,7 +1722,7 @@ async function gerarRelatorioAnaliticoPDF(evt, opcoes = {}) {
       body: registros.length ? registros.map(item => [
         item.data ? item.data.split('-').reverse().join('/') : '—',
         item.cliente || 'Cliente não identificado',
-        `${item.plano}${item.origemTipo === 'outra_regional_destino' ? ' · para outra filial' : item.origemTipo === 'fora_filial' ? ' · fora da filial' : item.origemTipo === 'outra_regional_origem' ? ' · origem em outra filial' : ''}`,
+        `${item.plano}${item.origemTipo === 'outra_regional_destino' ? ' · para outra filial' : item.origemTipo === 'fora_filial' ? ' · fora da área atendida' : item.origemTipo === 'outra_regional_origem' ? ' · origem em outra regional' : ''}`,
         formatoReais(item.valor),
         item.contaMeta ? 'Sim' : 'Não',
       ]) : [['—', 'Nenhuma venda ativa registrada', '—', formatoReais(0), '—']],
@@ -2139,8 +2140,8 @@ async function gerarRelatorioGerencialRegionalPDF(evt) {
     const diferencaValorEscopo = valorIndividualExibido - totais.valor;
     const pluralOrigem = vendasOrigemEquipeExibidas === 1;
     const notaOrigem = vendasOrigemEquipeExibidas > 0
-      ? `${fInt(vendasOrigemEquipeExibidas)} ${pluralOrigem ? 'venda interna originada' : 'vendas internas originadas'} fora da filial ${pluralOrigem ? 'aparece' : 'aparecem'} no resultado individual e não ${pluralOrigem ? 'entra' : 'entram'} na meta regional.`
-      : 'Vendas internas originadas fora da filial podem aparecer no resultado individual sem entrar na meta regional.';
+      ? `${fInt(vendasOrigemEquipeExibidas)} ${pluralOrigem ? 'vendas originadas nesta filial e destinadas a outra filial aparecem' : 'venda originada nesta filial e destinada a outra filial aparece'} no resultado individual, mas ${pluralOrigem ? 'não entram' : 'não entra'} na meta regional.`
+      : 'Vendas originadas nesta filial e destinadas a outra filial podem aparecer no resultado individual sem entrar na meta regional.';
     const quantidadeComSinal = quantidade => `${quantidade > 0 ? '+' : ''}${fInt(quantidade)} ${Math.abs(quantidade) === 1 ? 'venda' : 'vendas'}`;
     const sinalValorEscopo = diferencaValorEscopo > 0 ? '+' : diferencaValorEscopo < 0 ? '-' : '';
     const textoEscopo = `Meta regional: ${fInt(totais.vendas)} vendas · ${fMoney(totais.valor)}. Soma dos vendedores listados: ${fInt(vendasIndividuaisExibidas)} vendas · ${fMoney(valorIndividualExibido)} (diferença ${quantidadeComSinal(diferencaVendasEscopo)} · ${sinalValorEscopo}${fMoney(Math.abs(diferencaValorEscopo))}). ${notaOrigem}`;

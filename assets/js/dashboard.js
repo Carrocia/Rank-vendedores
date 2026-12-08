@@ -1002,7 +1002,7 @@ function renderDonutChart(vendasPorPlano, vendasForaFilial = 0, periodo = null) 
     ? `<details class="donut-legend-more"><summary>Ver outros ${restantes.length} planos</summary><div class="donut-legend-extra">${restantes.map((plano, indice) => criarItemLegenda(plano, indice + limiteVisivel)).join('')}</div></details>`
     : '';
   const avisoForaFilial = Number(vendasForaFilial) > 0
-    ? `<span class="donut-excluded-note">${formatVendas(vendasForaFilial)} ${Number(vendasForaFilial) === 1 ? 'venda fora da filial' : 'vendas fora da filial'} · não contam na meta</span>`
+    ? `<span class="donut-excluded-note">${formatVendas(vendasForaFilial)} ${Number(vendasForaFilial) === 1 ? 'venda fora da área de atendimento' : 'vendas fora da área de atendimento'} · não contam na meta</span>`
     : '';
   const legendaVazia = planos.length
     ? itensPrincipais + detalhesRestantes
@@ -1236,7 +1236,7 @@ function renderEstadoSemDados() {
 
   // Ranking ADM
   const rankingList = document.getElementById('adm-ranking-list');
-  if (rankingList) rankingList.innerHTML = '<div class="adm-form-card" style="opacity:0.65;text-align:center;padding:40px;"><div>Sem dados disponíveis. Verifique a conexão com o Supabase.</div></div>';
+  if (rankingList) rankingList.innerHTML = '<div class="adm-form-card" style="opacity:0.65;text-align:center;padding:40px;"><div>Não foi possível carregar o ranking. Verifique sua conexão e tente novamente.</div></div>';
 }
 
 async function carregarDados() {
@@ -1400,7 +1400,7 @@ async function carregarDados() {
   } catch (err) {
     if (versaoCarregamento !== _carregarDadosVersao) return;
     console.error('[carregarDados] Erro ao carregar dados do Supabase:', err);
-    showErrorBanner('Não foi possível carregar os dados. Verifique a conexão com o Supabase.');
+    showErrorBanner('Não foi possível carregar os dados. Verifique sua conexão e tente novamente.');
     _dadosCarregados = false;
     renderEstadoSemDados();
   }
@@ -2619,6 +2619,13 @@ function bindOpaAvatarFallbacks(root) {
 async function renderResumoAtendimentoOpa(dados) {
   const lista = document.getElementById('opaSummaryLeaderboard');
   if (!lista) return;
+  const note = document.getElementById('opaSummaryNote');
+  if (note) note.hidden = true;
+  const idsMetricasOpa = ['opaSummaryTotal', 'opaSummaryStarted', 'opaSummaryClosed', 'opaSummaryTransferred'];
+  idsMetricasOpa.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = '—';
+  });
   const highlightCard = document.getElementById('opaMonthlyHighlight');
   if (highlightCard) highlightCard.hidden = true;
   const requestId = ++_opaResumoRequest;
@@ -2631,8 +2638,12 @@ async function renderResumoAtendimentoOpa(dados) {
   );
   const periodoEl = document.getElementById('opaSummaryPeriod');
   const titulo = document.getElementById('opaSummaryTitle');
-  if (!periodo || !window._supabase || !window.FILIAL_ATUAL_ID) {
-    lista.innerHTML = '<p class="opa-summary-empty">Os resultados do Opa ainda não foram lançados.</p>';
+  if (!periodo) {
+    lista.innerHTML = '<p class="opa-summary-empty">Não foi possível identificar o período. Atualize a página e tente novamente.</p>';
+    return;
+  }
+  if (!window._supabase || !window.FILIAL_ATUAL_ID) {
+    lista.innerHTML = '<p class="opa-summary-empty">Não foi possível carregar os resultados do Opa. Atualize a página ou informe a equipe responsável.</p>';
     return;
   }
   const nomeMes = periodo.mesNome ? periodo.mesNome.charAt(0).toLocaleUpperCase('pt-BR') + periodo.mesNome.slice(1) : `${periodo.mesNum}/${periodo.ano}`;
@@ -2653,11 +2664,10 @@ async function renderResumoAtendimentoOpa(dados) {
     .eq('filial_id', Number(window.FILIAL_ATUAL_ID)).eq('mes', Number(periodo.mesNum)).eq('ano', Number(periodo.ano))
     .in('vendedor_id', idsInternos);
   if (requestId !== _opaResumoRequest) return;
-  const note = document.getElementById('opaSummaryNote');
   if (error) {
     console.warn('[renderResumoAtendimentoOpa]', error);
     lista.innerHTML = '<p class="opa-summary-empty">Não foi possível carregar os resultados deste mês.</p>';
-    if (note) { note.hidden = false; note.textContent = 'O armazenamento mensal do Opa precisa estar configurado no banco.'; }
+    if (note) { note.hidden = false; note.textContent = 'Não foi possível carregar os resultados do Opa. Atualize a página ou informe a equipe responsável.'; }
     return;
   }
   if (note) note.hidden = true;
@@ -2711,6 +2721,10 @@ async function renderResumoAtendimentoOpa(dados) {
   put('opaSummaryClosed', totalEncerrados);
   put('opaSummaryTransferred', totalTransferidos);
   if (!rows.length) {
+    idsMetricasOpa.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = '—';
+    });
     lista.innerHTML = '<p class="opa-summary-empty">Os resultados do Opa ainda não foram lançados para este mês.</p>';
     return;
   }

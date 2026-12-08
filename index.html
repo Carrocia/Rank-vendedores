@@ -96,7 +96,7 @@
 <div class="page-shell">
   <div class="dados-error-banner hidden" id="dadosErrorBanner">
     <span class="dados-error-icon"><svg class="adm-icon" aria-hidden="true"><use href="#adm-icon-warning"/></svg></span>
-    <span id="dadosErrorMsg">Não foi possível carregar os dados. Verifique a conexão com o Supabase.</span>
+    <span id="dadosErrorMsg">Não foi possível carregar os dados. Verifique sua conexão e tente novamente.</span>
   </div>
   <header>
     <div class="hero-panel anim-in">
@@ -257,10 +257,10 @@
         <article class="opa-summary-metric is-total"><span class="opa-summary-label">ATENDIMENTOS CONTABILIZADOS</span><strong id="opaSummaryTotal">—</strong><small>Encerrados + transferidos</small></article>
         <article class="opa-summary-metric"><span class="opa-summary-label">ENCERRADOS</span><strong id="opaSummaryClosed">—</strong><small>Atendimentos finalizados</small></article>
         <article class="opa-summary-metric"><span class="opa-summary-label">TRANSFERIDOS</span><strong id="opaSummaryTransferred">—</strong><small>Atendimentos encaminhados</small></article>
-        <article class="opa-summary-metric"><span class="opa-summary-label">INICIADOS</span><strong id="opaSummaryStarted">—</strong><small>Atendimentos abertos</small></article>
+        <article class="opa-summary-metric"><span class="opa-summary-label">INICIADOS</span><strong id="opaSummaryStarted">—</strong><small>Atendimentos iniciados no mês</small></article>
       </div>
       <section class="opa-summary-leaders">
-        <div class="opa-summary-section-heading"><div><span class="opa-summary-kicker">EQUIPE</span><h3>Atendimentos por colaborador</h3></div><span class="opa-summary-sort-note">Ordenado por atendimentos concluídos</span></div>
+        <div class="opa-summary-section-heading"><div><span class="opa-summary-kicker">EQUIPE</span><h3>Atendimentos por colaborador</h3></div><span class="opa-summary-sort-note">Ordenado por atendimentos contabilizados</span></div>
         <div id="opaSummaryLeaderboard" aria-live="polite"><p class="opa-summary-empty">Carregando resultados…</p></div>
       </section>
       <section class="opa-monthly-highlight" id="opaMonthlyHighlight" hidden aria-live="polite">
@@ -359,13 +359,13 @@
 </div>
 
 <script src="assets/js/config-data.js?v=20261109-opa-clean-v2"></script>
-  <script src="assets/js/dashboard.js?v=20261130-regional-sales-scope-v2"></script>
+  <script src="assets/js/dashboard.js?v=20261208-priority-copy-v1"></script>
   <script src="assets/js/supabase-admin.js?v=20261117-regional-seller-management-v1"></script>
   <script src="assets/js/admin-reports.js?v=20261108-split-v2"></script>
   <script src="assets/js/admin-sales.js?v=20261201-meta-m1-table-v1"></script>
-  <script src="assets/js/admin-analytics.js?v=20261201-analytics-bulk-v1"></script>
+  <script src="assets/js/admin-analytics.js?v=20261208-priority-copy-v1"></script>
   <script src="assets/js/admin-operations.js?v=20261108-pending-counts-v1"></script>
-  <script src="assets/js/admin-opa.js?v=20261109-opa-summary-v5"></script>
+  <script src="assets/js/admin-opa.js?v=20261208-priority-copy-v1"></script>
   <script src="assets/js/admin-celebrations.js?v=20261108-month-picker-v1"></script>
   <script src="assets/js/admin-goals.js?v=20261111-renovacao-individual-v1"></script>
   <script src="assets/js/ixc-import.js?v=20261108-ixc-review-no-null-id-2"></script>
@@ -717,8 +717,8 @@
                   <div class="adm-adicional-item">
                     <input type="checkbox" id="venda-fora-filial" name="fora_filial">
                     <div>
-                      <label for="venda-fora-filial">Venda fora da filial</label>
-                      <div class="adm-adicional-price">Venda realizada fora da região desta filial</div>
+                      <label for="venda-fora-filial">Venda fora da área de atendimento</label>
+                      <div class="adm-adicional-price">Marque quando a venda foi realizada fora da área atendida por esta filial.</div>
                     </div>
                   </div>
                 </div>
@@ -844,7 +844,7 @@
                 <div class="adm-field"><label for="ixc-edit-destino">Filial de destino</label><select id="ixc-edit-destino"></select></div>
                 <div class="adm-field"><label for="ixc-edit-data">Data e hora</label><input id="ixc-edit-data" type="datetime-local"></div>
                 <div class="adm-field"><label for="ixc-edit-valor">Valor do plano (R$)</label><input id="ixc-edit-valor" type="number" min="0" step="0.01"></div>
-                <label class="ixc-edit-checkbox"><input id="ixc-edit-fora-filial" type="checkbox"><span>Venda realizada fora da filial de origem</span></label>
+                <label class="ixc-edit-checkbox"><input id="ixc-edit-fora-filial" type="checkbox"><span>Venda fora da área de atendimento da filial de origem</span></label>
                 <div class="adm-field ixc-edit-observacao"><label for="ixc-edit-observacao">Observação</label><textarea id="ixc-edit-observacao" rows="3"></textarea></div>
                 <div class="ixc-edit-additions">
                   <div class="ixc-edit-additions-heading"><strong>Adicionais da venda</strong><button type="button" class="adm-btn adm-btn-secondary adm-btn-small" onclick="adicionarAdicionalEdicaoIxc()">Adicionar item</button></div>
@@ -1046,7 +1046,7 @@
           <div class="adm-section-title"><span class="adm-title-icon"><svg class="adm-icon" aria-hidden="true"><use href="#adm-icon-chart"/></svg></span>Analítica de desempenho</div>
           <p class="adm-page-lead">Acompanhe a evolução da equipe e abra cada perfil para explorar o desempenho individual. Gere também um PDF gerencial da regional com resultados e comparação mensal.</p>
           <div class="an-roster-heading">
-            <div><span class="adm-card-eyebrow">EQUIPE DA FILIAL</span><h2>Escolha um personagem</h2><p>Selecione um colaborador para abrir o perfil completo.</p></div>
+            <div><span class="adm-card-eyebrow">EQUIPE DA FILIAL</span><h2>Selecione um colaborador</h2><p>Abra o perfil para consultar a análise individual completa.</p></div>
             <label class="an-search"><span class="sr-only">Buscar colaborador</span><span class="an-search-icon" aria-hidden="true">⌕</span><input id="an-busca" type="search" placeholder="Buscar pelo nome…" autocomplete="off"></label>
           </div>
           <div class="an-controls adm-form-card">
@@ -1172,7 +1172,7 @@
             </div>
           </div>
           <div class="adm-form-card adm-readonly-note">
-            <p><span class="adm-readonly-icon"><svg class="adm-icon adm-icon--small" aria-hidden="true"><use href="#adm-icon-settings"/></svg></span>Os valores acima já vêm do Supabase (<code>loadMetas()</code> / <code>loadMetasFilial()</code>). A edição de metas por formulário ainda não foi implementada nesta versão — os valores são somente leitura.</p>
+            <p><span class="adm-readonly-icon"><svg class="adm-icon adm-icon--small" aria-hidden="true"><use href="#adm-icon-settings"/></svg></span>Estes valores são referências das metas cadastradas para a filial e a equipe. Para alterá-los, acesse <strong>Metas da Filial e Equipe</strong>.</p>
           </div>
         </section>
 
@@ -1223,7 +1223,7 @@
             <table class="adm-table">
               <thead><tr><th>Plano</th><th>Velocidade</th><th>Valor/mês</th><th>Categoria</th><th>Situação</th><th>Ações</th></tr></thead>
               <tbody id="planos-tbody">
-                <tr><td colspan="6" class="adm-inline-status">Carregando planos do Supabase…</td></tr>
+                <tr><td colspan="6" class="adm-inline-status">Carregando planos…</td></tr>
               </tbody>
             </table>
           </div>
@@ -1270,7 +1270,7 @@
                 <select id="rel-tipo-venda">
                   <option value="">Todas</option>
                   <option value="normal">Venda normal</option>
-                  <option value="fora_filial">Venda fora da filial</option>
+                  <option value="fora_filial">Venda fora da área de atendimento</option>
                   <option value="outra_filial">Vendas de/para outra filial</option>
                 </select>
               </div>
@@ -1528,11 +1528,11 @@
             <span><strong>Critério de ordenação</strong><br>Primeiro, quantidade de vendas principais; em caso de empate, maior valor total vendido no período.</span>
           </div>
           <div class="adm-ranking-list" id="adm-ranking-list">
-            <!-- populado pela função renderAdmRanking() após integração com Supabase -->
+            <!-- Estado inicial; o ranking é substituído após o carregamento do período. -->
             <div class="adm-form-card adm-ranking-empty">
               <div class="adm-ranking-empty-icon"><svg class="adm-icon" aria-hidden="true"><use href="#adm-icon-network"/></svg></div>
-              <div class="adm-ranking-empty-title">Aguardando dados do Supabase</div>
-              <div class="adm-ranking-empty-copy">A função <code>loadVendas()</code> irá popular este ranking automaticamente.</div>
+              <div class="adm-ranking-empty-title">Carregando ranking</div>
+              <div class="adm-ranking-empty-copy">As posições serão exibidas assim que os dados de vendas do período estiverem disponíveis.</div>
             </div>
           </div>
         </section>
@@ -1699,7 +1699,7 @@
           <div class="adm-form-card">
             <div class="adm-section-heading-row">
               <div class="adm-section-title adm-subsection-title is-plain">Histórico agregado anterior</div>
-              <span class="adm-inline-status is-compact">Dados persistidos no Supabase.</span>
+              <span class="adm-inline-status is-compact">Histórico salvo na plataforma.</span>
             </div>
             <div id="filial-lista-wrap">
               <div id="filial-lista-vazia" class="adm-empty-panel">
