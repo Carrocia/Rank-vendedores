@@ -1,4 +1,10 @@
 // Configuração de metas de vendas, renovações e cancelamentos.
+function mensagemErroMetaAmigavel(error, fallback) {
+  const mensagem = String(error?.message || '').trim();
+  const detalheTecnico = /failed to run sql query|syntax error at or near|invalid input syntax for type|(?:relation|column|function) .+ does not exist|schema cache|PGRST\d+|violates .+ constraint|permission denied/i.test(mensagem);
+  return mensagem && !detalheTecnico ? mensagem : fallback;
+}
+
 function renderAdmMetasConfig(cache) {
   const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
   const metas = cache.metas || [];
@@ -560,7 +566,7 @@ async function handleSalvarMetas() {
     showToast(`Metas de vendas de ${rotuloPeriodoMeta(periodo)} aplicadas a ${internos.length} interno(s) e ${externos.length} externo(s).`, 'success');
   } catch (err) {
     console.error('[handleSalvarMetas]', err);
-    showToast((err && err.message) ? err.message : 'Não foi possível salvar as metas. Verifique a conexão com o Supabase.', 'error');
+    showToast(mensagemErroMetaAmigavel(err, 'Não foi possível salvar as metas. Confira os valores e tente novamente.'), 'error');
   } finally {
     if (botao) botao.disabled = false;
   }
@@ -634,7 +640,7 @@ async function handleSalvarCancelamentos() {
     showToast(`Cancelamentos de ${nomeMes} salvos.`, 'success');
   } catch (erro) {
     console.error('[handleSalvarCancelamentos]', erro);
-    showToast(erro?.message || 'Não foi possível salvar os cancelamentos deste mês.', 'error');
+    showToast(mensagemErroMetaAmigavel(erro, 'Não foi possível salvar os cancelamentos deste mês. Confira os valores e tente novamente.'), 'error');
   } finally {
     if (botao) { botao.disabled = false; botao.textContent = textoOriginal; }
   }
@@ -729,7 +735,7 @@ async function handleSalvarMetasRenovacaoIndividuais() {
     console.error('[handleSalvarMetasRenovacaoIndividuais]', erro);
     showToast(/metas_renovacao_individual|schema cache|does not exist/i.test(String(erro?.message || erro))
       ? 'A tabela de metas individuais não está disponível. Execute supabase/renovacoes-mensais.sql no SQL Editor.'
-      : `Não foi possível salvar as metas individuais: ${erro?.message || erro}`, 'error', 9000);
+       : `Não foi possível salvar as metas individuais: ${mensagemErroMetaAmigavel(erro, 'Confira os valores e tente novamente.')}`, 'error', 9000);
   } finally {
     if (botao) { botao.disabled = false; botao.innerHTML = '<svg class="adm-icon adm-icon--small" aria-hidden="true"><use href="#adm-icon-check"/></svg>Aplicar para todos'; }
   }

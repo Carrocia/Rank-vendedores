@@ -347,7 +347,7 @@ function atualizarListaClassificacaoCompleta(periodo, grupos, modo, options = {}
   if (total <= 3) {
     painel.hidden = true;
     botao.setAttribute('aria-expanded', 'false');
-    botao.textContent = '👥 Ver classificação completa';
+    botao.textContent = 'Ver classificação completa';
   }
   grupos.forEach((grupo, index) => renderListaClassificacao(
     `ranking-lista-${periodo}-${index === 0 ? 'externos' : 'internos'}`,
@@ -699,6 +699,8 @@ function renderWeekProgress(d) {
   if (metaPace) metaPace.hidden = true;
   const resumoEtapas = document.getElementById('metaTierSummary');
   if (resumoEtapas) resumoEtapas.hidden = true;
+  const ajudaEtapas = document.getElementById('metaTierHelp');
+  if (ajudaEtapas) ajudaEtapas.hidden = true;
   document.getElementById('metaColTitle').textContent = 'Progresso da semana';
   document.getElementById('metaSubLabel').textContent = 'vendas realizadas / meta da semana';
   document.getElementById('metaPctLabel').textContent = 'Seu desempenho semanal';
@@ -767,16 +769,18 @@ function renderMensalProgress(d) {
   document.getElementById('metaPctLabel').textContent = progressoMeta
     ? `Progresso da meta ${progressoMeta.etapa}`
     : 'Meta mensal não configurada';
+  const etapas = [
+    ['M3', d.metasFilial?.mensal_m3],
+    ['M2', d.metasFilial?.mensal_m2],
+    ['M1', d.metasFilial?.mensal_m1],
+  ].filter(([, valor]) => Number(valor) > 0);
   const resumoEtapas = document.getElementById('metaTierSummary');
   if (resumoEtapas) {
-    const etapas = [
-      ['M3', d.metasFilial?.mensal_m3],
-      ['M2', d.metasFilial?.mensal_m2],
-      ['M1', d.metasFilial?.mensal_m1],
-    ].filter(([, valor]) => Number(valor) > 0);
     resumoEtapas.textContent = etapas.map(([nome, valor]) => `${nome} ${Number(valor).toLocaleString('pt-BR')}`).join(' · ');
     resumoEtapas.hidden = etapas.length === 0;
   }
+  const ajudaEtapas = document.getElementById('metaTierHelp');
+  if (ajudaEtapas) ajudaEtapas.hidden = etapas.length === 0;
   document.getElementById('metaFaltamSuffix').textContent = progressoMeta
     ? (progressoMeta.concluida ? 'metas do mês concluídas' : `vendas para atingir ${progressoMeta.etapa}`)
     : 'vendas para fechar o mês';
@@ -852,7 +856,7 @@ function renderRenovacaoCancelamento(d) {
     : lideresRenovacao ? '<p class="renewal-leaders-empty">Nenhuma renovação registrada neste mês.</p>' : '<p class="renewal-leaders-empty">Quadro de destaques indisponível.</p>';
   gridRenov.innerHTML = `<article class="churn-card churn-card-renov renewal-summary-card">
     <div class="renewal-total"><span class="milestone-eyebrow">TOTAL DE RENOVAÇÕES NO MÊS</span><strong class="churn-card-atual">${renovAtual === null ? '—' : fmt(renovAtual)}</strong><span class="milestone-unit">${renovAtual === null ? 'sem dados disponíveis' : 'na filial selecionada'}</span></div>
-    <section class="renewal-leaders" aria-labelledby="renewal-leaders-title"><h3 id="renewal-leaders-title">🏆 Quem mais renovou no mês</h3>${listaLideresRenovacao}</section>
+    <section class="renewal-leaders" aria-labelledby="renewal-leaders-title"><h3 id="renewal-leaders-title">Quem mais renovou no mês</h3>${listaLideresRenovacao}</section>
   </article>`;
   if (!d?.metasRenovCancel) {
     gridCancel.className = 'churn-grid is-churn';
@@ -1203,6 +1207,10 @@ function renderEstadoSemDados() {
   setText('metaPctLabel', 'Meta mensal não configurada');
   const metaPace = document.getElementById('metaPace');
   if (metaPace) metaPace.hidden = true;
+  const resumoEtapas = document.getElementById('metaTierSummary');
+  if (resumoEtapas) resumoEtapas.hidden = true;
+  const ajudaEtapas = document.getElementById('metaTierHelp');
+  if (ajudaEtapas) ajudaEtapas.hidden = true;
   const mediaSemanal = document.getElementById('metaSideBlock3');
   if (mediaSemanal) mediaSemanal.style.display = 'none';
   setText('weekDataLabel', '—');
@@ -2874,7 +2882,7 @@ document.querySelectorAll('.ranking-full-toggle').forEach(btn => {
     const abrir = painel.hidden;
     painel.hidden = !abrir;
     btn.setAttribute('aria-expanded', String(abrir));
-    btn.textContent = abrir ? '👥 Ocultar classificação completa' : '👥 Ver classificação completa';
+    btn.textContent = abrir ? 'Ocultar classificação completa' : 'Ver classificação completa';
   });
 });
 

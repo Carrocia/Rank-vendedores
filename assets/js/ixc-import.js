@@ -12,6 +12,12 @@ let _limpezaPendenciasIxcEmAndamento = false;
 let _edicaoVendaPendenteIxc = null;
 let _opcoesEdicaoVendaIxc = { filiais: [], vendedores: [], planos: [], produtos: [], adicionais: [] };
 
+function mensagemErroIxc(error, fallback) {
+  const mensagem = String(error?.message || '').trim();
+  const detalheTecnico = /failed to run sql query|syntax error at or near|invalid input syntax for type|(?:relation|column|function) .+ does not exist|schema cache|PGRST\d+|violates .+ constraint|permission denied/i.test(mensagem);
+  return mensagem && !detalheTecnico ? mensagem : fallback;
+}
+
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && !document.getElementById('ixc-edit-backdrop')?.hidden) fecharEdicaoVendaIxc();
 });
@@ -682,7 +688,7 @@ async function reconciliarRelatorioIxc() {
     console.error('[reconciliarRelatorioIxc]', error);
     const mensagem = error.code === 'PGRST202'
       ? 'A função de conferência ainda não existe. Execute supabase/conferencia-vendas-ixc.sql no SQL Editor do Supabase.'
-      : error.message || 'Não foi possível conferir as vendas.';
+      : mensagemErroIxc(error, 'Não foi possível conferir as vendas. Tente novamente; se o problema continuar, peça à equipe para revisar a configuração da integração.');
     if (status) status.textContent = mensagem;
     showToast(mensagem, 'error');
   } finally {
@@ -718,7 +724,7 @@ async function carregarPendenciasIxc(relatorioAtivo = _relatorioIxcParaSugestoes
     console.error('[carregarPendenciasIxc]', error);
     const mensagem = ['42P01', 'PGRST205'].includes(error.code)
       ? 'A tabela de conferência ainda não existe. Execute supabase/conferencia-vendas-ixc.sql no SQL Editor do Supabase.'
-      : error.message || 'Não foi possível carregar as pendências.';
+      : mensagemErroIxc(error, 'Não foi possível carregar as pendências. Tente novamente em alguns instantes.');
     corpo.innerHTML = `<tr><td colspan="7" class="adm-empty-state">${escapeHtmlText(mensagem)}</td></tr>`;
     if (botaoLimpar) botaoLimpar.hidden = true;
     return;
@@ -820,7 +826,7 @@ async function carregarRevisoesImportacaoIxc() {
     console.error('[carregarRevisoesImportacaoIxc]', error);
     const mensagem = error.code === '42P01' || error.code === 'PGRST205'
       ? 'Ative a fila de revisão executando supabase/revisao-importacao-vendas-ixc.sql no SQL Editor do Supabase.'
-      : error.message || 'Não foi possível carregar as linhas em revisão.';
+      : mensagemErroIxc(error, 'Não foi possível carregar as linhas em revisão. Tente novamente em alguns instantes.');
     corpo.innerHTML = `<tr><td colspan="6" class="adm-empty-state">${escapeHtmlText(mensagem)}</td></tr>`;
     return;
   }
@@ -1020,7 +1026,7 @@ async function abrirEdicaoVendaIxc(pendenciaId, vendaId, contratoSugerido = '', 
     document.getElementById('ixc-edit-numero')?.focus();
   } catch (error) {
     console.error('[abrirEdicaoVendaIxc]', error);
-    showToast(error.message || 'Não foi possível abrir a venda para edição.', 'error');
+    showToast(mensagemErroIxc(error, 'Não foi possível abrir esta venda para edição. Tente novamente.'), 'error');
   }
 }
 
@@ -1101,7 +1107,7 @@ async function salvarEdicaoVendaIxc(vincular) {
         ? 'O Supabase não encontrou a função no cache da API. Execute o arquivo supabase/editar-venda-pendente-ixc.sql por completo no projeto correto e atualize a página.'
         : error.code === '42501'
           ? 'O banco negou a permissão para editar esta venda. Confirme que você está autenticado como administrador e execute o GRANT do arquivo SQL da função correspondente.'
-          : mensagemBanco || 'Não foi possível salvar as correções da venda.';
+          : mensagemErroIxc(error, 'Não foi possível salvar as correções. Confira os campos e tente novamente.');
     showToast(mensagem, 'error');
   } finally {
     botoes.forEach(botao => { botao.disabled = false; });
@@ -1135,7 +1141,7 @@ async function limparPendenciasIxc() {
     console.error('[limparPendenciasIxc]', error);
     const mensagem = error.code === 'PGRST202'
       ? 'A função de limpeza ainda não existe no Supabase. Execute supabase/limpar-pendencias-vendas-ixc.sql no SQL Editor.'
-      : error.message || 'Não foi possível limpar as pendências.';
+      : mensagemErroIxc(error, 'Não foi possível limpar as pendências. Tente novamente.');
     showToast(mensagem, 'error');
   } finally {
     _limpezaPendenciasIxcEmAndamento = false;
@@ -1167,7 +1173,7 @@ async function resolverConferenciaIxc(id, decisao, cliente, contratoSugerido = '
     await carregarPendenciasIxc();
   } catch (error) {
     console.error('[resolverConferenciaIxc]', error);
-    showToast(error.message || 'Não foi possível atualizar esta pendência.', 'error');
+    showToast(mensagemErroIxc(error, 'Não foi possível atualizar esta pendência. Confira os dados e tente novamente.'), 'error');
   }
 }
 
@@ -1275,7 +1281,7 @@ async function analisarImportacaoIxc(event) {
     await carregarPendenciasIxc();
   } catch (error) {
     console.error('[analisarImportacaoIxc]', error);
-    if (resumo) resumo.textContent = error.message || 'Não foi possível analisar o arquivo.';
+    if (resumo) resumo.textContent = mensagemErroIxc(error, 'Não foi possível analisar o arquivo. Confira se ele está no formato CSV esperado e tente novamente.');
   } finally {
     _analiseIxcEmAndamento = false;
     atualizarBotaoLimparImportacaoIxc();
@@ -1382,7 +1388,7 @@ async function confirmarImportacaoIxc() {
             ? 'Ative a revisão sem vínculo: execute supabase/revisao-importacao-vendas-ixc.sql no SQL Editor.'
             : linha.requerRevisaoValor && error.code === 'PGRST202'
               ? 'Ative a função de importação especial: execute supabase/revisao-valor-planos-ixc.sql no SQL Editor.'
-            : error.message || 'Falha ao gravar a venda';
+            : mensagemErroIxc(error, 'Não foi possível gravar esta venda. Revise os dados e tente novamente.');
           falhas++;
         }
       }
@@ -1407,7 +1413,7 @@ async function confirmarImportacaoIxc() {
     console.error('[confirmarImportacaoIxc]', error);
     const mensagem = ['42P01', 'PGRST205'].includes(error.code)
       ? 'A fila de revisão ainda não foi criada. Execute supabase/revisao-importacao-vendas-ixc.sql no SQL Editor do Supabase e tente novamente.'
-      : error.message || 'A importação não foi concluída.';
+      : mensagemErroIxc(error, 'A importação não foi concluída. Revise os dados e tente novamente.');
     showToast(mensagem, 'error');
   } finally {
     _importacaoIxcEmAndamento = false;

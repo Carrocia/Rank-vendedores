@@ -1437,7 +1437,7 @@ async function gerarRelatorioAnaliticoPDF(evt, opcoes = {}) {
     y = tituloSecao('Resumo do período', y);
     const kpis = [
       { label: 'VENDAS REGISTRADAS', value: formatoInteiro(totalVendas), sub: `${formatoInteiro(vendasContabilizadasMeta)} contam para sua meta` },
-      { label: 'VALOR TOTAL REGISTRADO', value: formatoReais(valorTotal), sub: 'Inclui vendas dentro e fora da regional' },
+      { label: 'VALOR TOTAL REGISTRADO', value: formatoReais(valorTotal), sub: 'Inclui vendas dentro e fora da área atendida pela filial' },
       { label: 'TICKET MÉDIO DA META', value: formatoReais(ticket), sub: referencia > 0 ? `${Math.round(ticket / referencia * 100)}% da referência` : 'Referência indisponível' },
       externo
         ? { label: 'DIAS COM ATIVAÇÕES', value: formatoInteiro(diasComAtivacao), sub: 'Dias do mês com vendas ativadas' }
