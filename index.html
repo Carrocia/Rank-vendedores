@@ -31,7 +31,7 @@
 <!-- Bibliotecas de exportação (Excel, PDF e imagem): carregadas sob demanda quando o painel ADM abre — ver carregarLibsAdmin() -->
 <link rel="stylesheet" href="assets/css/site.css?v=20261130-plan-mix-v1">
 
-  <link rel="stylesheet" id="adm-styles" href="assets/css/admin.css?v=20261207-login-glass-v7">
+  <link rel="stylesheet" id="adm-styles" href="assets/css/admin.css?v=20261210-printable-schedule-v1">
 <link rel="stylesheet" href="assets/css/modern-redesign.css?v=20261208-product-system-v1">
 
 <!-- ═══════════════════════════════════════════════════════════════
@@ -365,6 +365,7 @@
   <script src="assets/js/admin-reports.js?v=20261108-split-v2"></script>
   <script src="assets/js/admin-sales.js?v=20261201-meta-m1-table-v1"></script>
   <script src="assets/js/admin-analytics.js?v=20261208-priority-copy-v2"></script>
+  <script src="assets/js/admin-schedule.js?v=20261210-printable-schedule-v1"></script>
   <script src="assets/js/admin-operations.js?v=20261108-pending-counts-v1"></script>
   <script src="assets/js/admin-opa.js?v=20261208-priority-copy-v1"></script>
   <script src="assets/js/admin-celebrations.js?v=20261108-month-picker-v1"></script>
@@ -1242,8 +1243,29 @@
 
         <!-- ── RELATÓRIOS ──────────────────────────────────────── -->
         <section class="adm-section" id="sec-relatorios">
-          <div class="adm-section-title"><span class="adm-title-icon"><svg class="adm-icon" aria-hidden="true"><use href="#adm-icon-chart"/></svg></span>Relatório de Vendas</div>
-          <p class="adm-page-lead">Filtre os registros, confira os indicadores e exporte os dados. A limpeza de vendas fica separada ao final da página.</p>
+          <div class="adm-section-title"><span class="adm-title-icon"><svg class="adm-icon" aria-hidden="true"><use href="#adm-icon-chart"/></svg></span>Relatórios</div>
+          <p class="adm-page-lead">Consulte e exporte os dados de vendas ou transforme a escala mensal em um PDF mais claro para impressão.</p>
+
+          <section class="adm-card adm-schedule-tool" aria-labelledby="adm-schedule-title">
+            <div class="adm-schedule-heading">
+              <span class="adm-title-icon"><svg class="adm-icon" aria-hidden="true"><use href="#adm-icon-chart"/></svg></span>
+              <div><h2 id="adm-schedule-title">Escala de trabalho para impressão</h2><p>Envie o PDF mensal da escala. O sistema organiza os dias e gera uma folha clara para cada colaborador.</p></div>
+            </div>
+            <div class="adm-schedule-upload-row">
+              <label class="adm-schedule-drop" id="adm-schedule-drop" for="adm-schedule-file">
+                <input id="adm-schedule-file" type="file" accept="application/pdf,.pdf">
+                <span class="adm-schedule-drop-title">Selecionar o PDF original da escala</span>
+                <span class="adm-schedule-drop-hint" id="adm-schedule-file-name">A leitura acontece neste navegador; o arquivo não é enviado ao sistema.</span>
+              </label>
+              <button type="button" class="adm-btn adm-btn-primary" id="adm-schedule-export" disabled>Gerar PDF para impressão</button>
+            </div>
+            <p class="adm-schedule-status" id="adm-schedule-status" role="status" aria-live="polite">Selecione um PDF para começar.</p>
+            <div class="adm-schedule-preview" id="adm-schedule-preview" hidden>
+              <div class="adm-schedule-preview-head"><div><strong id="adm-schedule-period">Escala reconhecida</strong><span id="adm-schedule-count"></span></div><button type="button" class="adm-btn adm-btn-secondary adm-btn-small" id="adm-schedule-clear">Trocar arquivo</button></div>
+              <p class="adm-schedule-review-note">Confira nomes, horas e marcações antes de gerar. Clique em um dia para corrigir a marcação.</p>
+              <div class="adm-schedule-people" id="adm-schedule-people"></div>
+            </div>
+          </section>
 
           <!-- Filtros -->
           <div class="adm-form-card adm-report-filters">
