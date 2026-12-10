@@ -30,10 +30,10 @@
 .adm-schedule-heading h2 { margin:0 0 4px; color:var(--text); font-size:1.02rem; }
 .adm-schedule-heading p { margin:0; color:var(--text-muted); font-size:.82rem; line-height:1.5; }
 .adm-schedule-upload-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:stretch; gap:12px; }
-.adm-schedule-drop { min-width:0; display:flex; flex-direction:column; justify-content:center; gap:5px; padding:15px 17px; border:1px dashed rgba(var(--accent-rgb),.42); border-radius:12px; background:rgba(var(--accent-rgb),.045); cursor:pointer; transition:border-color .18s ease,background .18s ease; }
+.adm-schedule-drop { position:relative; min-width:0; display:flex; flex-direction:column; justify-content:center; gap:5px; padding:15px 17px; border:1px dashed rgba(var(--accent-rgb),.42); border-radius:12px; background:rgba(var(--accent-rgb),.045); cursor:pointer; transition:border-color .18s ease,background .18s ease; }
 .adm-schedule-drop:hover,.adm-schedule-drop.is-dragging { border-color:var(--accent); background:rgba(var(--accent-rgb),.09); }
 .adm-schedule-drop:focus-within { outline:2px solid var(--accent); outline-offset:2px; }
-.adm-schedule-drop input { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
+.adm-schedule-drop input { position:absolute; z-index:1; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
 .adm-schedule-drop-title { color:var(--text); font-size:.86rem; font-weight:800; }
 .adm-schedule-drop-hint { color:var(--text-muted); font-size:.75rem; line-height:1.45; overflow-wrap:anywhere; }
 .adm-schedule-upload-row .adm-btn { align-self:center; min-height:46px; }
