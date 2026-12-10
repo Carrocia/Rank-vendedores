@@ -31,7 +31,7 @@
 <!-- Bibliotecas de exportação (Excel, PDF e imagem): carregadas sob demanda quando o painel ADM abre — ver carregarLibsAdmin() -->
 <link rel="stylesheet" href="assets/css/site.css?v=20261130-plan-mix-v1">
 
-  <link rel="stylesheet" id="adm-styles" href="assets/css/admin.css?v=20261210-printable-schedule-v3">
+  <link rel="stylesheet" id="adm-styles" href="assets/css/admin.css?v=20261210-printable-schedule-v6">
 <link rel="stylesheet" href="assets/css/modern-redesign.css?v=20261208-product-system-v1">
 
 <!-- ═══════════════════════════════════════════════════════════════
@@ -56,6 +56,7 @@
   <symbol id="adm-icon-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/><path d="m16.5 7.5 4-4M17 4h3.5v3.5"/></symbol>
   <symbol id="adm-icon-settings" viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 15 .1.1a1.8 1.8 0 1 1-2.5 2.5l-.1-.1a1.8 1.8 0 0 0-3 .9v.2a1.8 1.8 0 1 1-3.6 0v-.2a1.8 1.8 0 0 0-3-.9l-.1.1a1.8 1.8 0 1 1-2.5-2.5l.1-.1a1.8 1.8 0 0 0-.9-3h-.2a1.8 1.8 0 1 1 0-3.6h.2a1.8 1.8 0 0 0 .9-3l-.1-.1a1.8 1.8 0 1 1 2.5-2.5l.1.1a1.8 1.8 0 0 0 3-.9v-.2a1.8 1.8 0 1 1 3.6 0v.2a1.8 1.8 0 0 0 3 .9l.1-.1a1.8 1.8 0 1 1 2.5 2.5l-.1.1a1.8 1.8 0 0 0 .9 3h.2a1.8 1.8 0 1 1 0 3.6h-.2a1.8 1.8 0 0 0-.9 3Z"/></symbol>
   <symbol id="adm-icon-chart" viewBox="0 0 24 24"><path d="M4 19V5m0 14h17M8 15l4-4 3 2 5-6"/><path d="M17 7h3v3"/></symbol>
+  <symbol id="adm-icon-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01M16 17h.01"/></symbol>
   <symbol id="adm-icon-trophy" viewBox="0 0 24 24"><path d="M8 21h8m-4-4v4M7 4h10v5a5 5 0 0 1-10 0V4Zm0 2H4v2a4 4 0 0 0 4 4m9-6h3v2a4 4 0 0 1-4 4"/></symbol>
   <symbol id="adm-icon-building" viewBox="0 0 24 24"><path d="M4 21V5l8-2 8 2v16M2 21h20M8 8h2m4 0h2M8 12h2m4 0h2M8 16h2m4 0h2m-5 5v-4h2v4"/></symbol>
   <symbol id="adm-icon-refresh" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.7-2L20 12M4 12l2.7 5a7 7 0 0 0 11.7-2"/></symbol>
@@ -365,7 +366,7 @@
   <script src="assets/js/admin-reports.js?v=20261108-split-v2"></script>
   <script src="assets/js/admin-sales.js?v=20261201-meta-m1-table-v1"></script>
   <script src="assets/js/admin-analytics.js?v=20261208-priority-copy-v2"></script>
-  <script defer src="assets/js/admin-schedule.js?v=20261210-printable-schedule-v4"></script>
+  <script defer src="assets/js/admin-schedule.js?v=20261210-printable-schedule-v6"></script>
   <script src="assets/js/admin-operations.js?v=20261108-pending-counts-v1"></script>
   <script src="assets/js/admin-opa.js?v=20261208-priority-copy-v1"></script>
   <script src="assets/js/admin-celebrations.js?v=20261108-month-picker-v1"></script>
@@ -454,6 +455,7 @@
           <button class="adm-nav-item" data-section="outras-filiais" title="Vendas Recebidas" aria-label="Vendas Recebidas"><span class="nav-icon"><svg class="adm-icon" aria-hidden="true"><use href="#adm-icon-building"/></svg></span><span class="nav-label">Vendas Recebidas</span></button>
           <button class="adm-nav-item" data-section="renovacoes" title="Renovações" aria-label="Renovações"><span class="nav-icon"><svg class="adm-icon" aria-hidden="true"><use href="#adm-icon-refresh"/></svg></span><span class="nav-label">Renovações</span></button>
           <button class="adm-nav-item" data-section="opa" title="Atendimento Opa" aria-label="Atendimento Opa"><span class="nav-icon"><svg class="adm-icon" aria-hidden="true"><use href="#adm-icon-chart"/></svg></span><span class="nav-label">Atendimento Opa</span></button>
+          <button class="adm-nav-item" data-section="escala" title="Escala mensal" aria-label="Escala mensal"><span class="nav-icon"><svg class="adm-icon" aria-hidden="true"><use href="#adm-icon-calendar"/></svg></span><span class="nav-label">Escala mensal</span></button>
         </div>
         <div class="adm-sidebar-group">
           <div class="adm-sidebar-group-label">EQUIPE E RESULTADOS</div>
@@ -1244,31 +1246,7 @@
         <!-- ── RELATÓRIOS ──────────────────────────────────────── -->
         <section class="adm-section" id="sec-relatorios">
           <div class="adm-section-title"><span class="adm-title-icon"><svg class="adm-icon" aria-hidden="true"><use href="#adm-icon-chart"/></svg></span>Relatórios</div>
-          <p class="adm-page-lead">Consulte e exporte os dados de vendas ou transforme a escala mensal em um PDF mais claro para impressão.</p>
-
-          <section class="adm-card adm-schedule-tool" aria-labelledby="adm-schedule-title">
-            <div class="adm-schedule-heading">
-              <span class="adm-title-icon"><svg class="adm-icon" aria-hidden="true"><use href="#adm-icon-chart"/></svg></span>
-              <div><h2 id="adm-schedule-title">Escala de trabalho para impressão</h2><p>Envie o PDF mensal e escolha entre uma visão geral da equipe ou folhas individuais para cada colaborador.</p></div>
-            </div>
-            <div class="adm-schedule-upload-row">
-              <label class="adm-schedule-drop" id="adm-schedule-drop" for="adm-schedule-file">
-                <input id="adm-schedule-file" type="file" accept="application/pdf,.pdf">
-                <span class="adm-schedule-drop-title">Selecionar o PDF original da escala</span>
-                <span class="adm-schedule-drop-hint" id="adm-schedule-file-name">A leitura acontece neste navegador; o arquivo não é enviado ao sistema.</span>
-              </label>
-              <div class="adm-schedule-export-actions">
-                <button type="button" class="adm-btn adm-btn-primary" id="adm-schedule-export-general" disabled>Baixar escala geral</button>
-                <button type="button" class="adm-btn adm-btn-secondary" id="adm-schedule-export" disabled>Baixar individuais</button>
-              </div>
-            </div>
-            <p class="adm-schedule-status" id="adm-schedule-status" role="status" aria-live="polite">Selecione um PDF para começar.</p>
-            <div class="adm-schedule-preview" id="adm-schedule-preview" hidden>
-              <div class="adm-schedule-preview-head"><div><strong id="adm-schedule-period">Escala reconhecida</strong><span id="adm-schedule-count"></span></div><button type="button" class="adm-btn adm-btn-secondary adm-btn-small" id="adm-schedule-clear">Trocar arquivo</button></div>
-              <p class="adm-schedule-review-note">Confira nomes, horas e marcações antes de gerar. O PDF geral reúne a equipe e o mês; o individual cria uma página por colaborador. Clique em um dia para corrigir a marcação.</p>
-              <div class="adm-schedule-people" id="adm-schedule-people"></div>
-            </div>
-          </section>
+          <p class="adm-page-lead">Consulte, confira e exporte os relatórios de vendas da regional.</p>
 
           <!-- Filtros -->
           <div class="adm-form-card adm-report-filters">
@@ -1393,6 +1371,35 @@
               </div>
             </div>
           </div>
+        </section>
+
+        <!-- ── ESCALA MENSAL ───────────────────────────────────── -->
+        <section class="adm-section" id="sec-escala">
+          <div class="adm-section-title"><span class="adm-title-icon"><svg class="adm-icon" aria-hidden="true"><use href="#adm-icon-calendar"/></svg></span>Escala mensal</div>
+          <p class="adm-page-lead">Importe a escala, ajuste os dias da equipe e exporte uma visão geral ou uma página individual por colaborador.</p>
+          <section class="adm-card adm-schedule-tool" aria-labelledby="adm-schedule-title">
+            <div class="adm-schedule-heading">
+              <span class="adm-title-icon"><svg class="adm-icon" aria-hidden="true"><use href="#adm-icon-calendar"/></svg></span>
+              <div><h2 id="adm-schedule-title">Montar e revisar a escala</h2><p>Envie o PDF mensal do RH. Confira os nomes e altere uma marcação clicando no dia.</p></div>
+            </div>
+            <div class="adm-schedule-upload-row">
+              <label class="adm-schedule-drop" id="adm-schedule-drop" for="adm-schedule-file">
+                <input id="adm-schedule-file" type="file" accept="application/pdf,.pdf">
+                <span class="adm-schedule-drop-title">Selecionar o PDF original da escala</span>
+                <span class="adm-schedule-drop-hint" id="adm-schedule-file-name">A leitura acontece neste navegador; o arquivo não é enviado ao sistema.</span>
+              </label>
+              <div class="adm-schedule-export-actions">
+                <button type="button" class="adm-btn adm-btn-primary" id="adm-schedule-export-general" disabled>Baixar escala geral</button>
+                <button type="button" class="adm-btn adm-btn-secondary" id="adm-schedule-export" disabled>Baixar individuais</button>
+              </div>
+            </div>
+            <p class="adm-schedule-status" id="adm-schedule-status" role="status" aria-live="polite">Selecione um PDF para começar.</p>
+            <div class="adm-schedule-preview" id="adm-schedule-preview" hidden>
+              <div class="adm-schedule-preview-head"><div><strong id="adm-schedule-period">Escala reconhecida</strong><span id="adm-schedule-count"></span></div><button type="button" class="adm-btn adm-btn-secondary adm-btn-small" id="adm-schedule-clear">Trocar arquivo</button></div>
+              <p class="adm-schedule-review-note">Marcações: T = trabalho; F = folga; F.A = férias. Clique no dia para alternar entre T, F, F.A e sem marcação.</p>
+              <div class="adm-schedule-people" id="adm-schedule-people"></div>
+            </div>
+          </section>
         </section>
 
         <!-- ── CELEBRAÇÕES ─────────────────────────────────────── -->

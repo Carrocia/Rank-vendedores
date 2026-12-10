@@ -13,9 +13,9 @@
 
   const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   const WEEKDAYS = ['SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB', 'DOM'];
-  const STATE_LABELS = { T: 'Trabalho a validar', V: 'Trabalho validado', F: 'Folga', R: 'Rever horário', S: 'Sugestão', P: 'A planejar', '-': 'Fora da vigência', '': 'Sem marcação' };
-  const STATE_SHORT = { T: 'A validar', V: 'Validado', F: 'Folga', R: 'Rever', S: 'Sugestão', P: 'Planejar', '-': 'Fora', '': '-' };
-  const STATE_CYCLE = ['T', 'V', 'F', 'R', 'S', 'P', '-', ''];
+  const STATE_LABELS = { T: 'Trabalho', V: 'Trabalho validado', F: 'Folga', FA: 'Férias', R: 'Rever horário', S: 'Sugestão', P: 'A planejar', '-': 'Fora da vigência', '': 'Sem marcação' };
+  const STATE_SHORT = { T: 'T', V: 'T', F: 'F', FA: 'F.A', R: 'Rever', S: 'Sugestão', P: 'Planejar', '-': 'Fora', '': '-' };
+  const STATE_CYCLE = ['T', 'F', 'FA', ''];
   const MONTH_RE = new RegExp(`\\b(${MONTHS.join('|')})\\s+de\\s+(20\\d{2})\\b`, 'i');
   let schedule = null;
   let pdfJsPromise = null;
@@ -67,16 +67,12 @@
 
   function markerForText(item, color) {
     const text = normalize(item.str).replace(/\s/g, '').toLocaleUpperCase('pt-BR');
+    if (['F.A', 'F.A.', 'FA', 'FÉRIAS', 'FERIAS'].includes(text)) return 'FA';
     if (text === 'T!' || text === 'T⚠') return 'R';
     if (text === 'F') return 'F';
     if (text === '·' || text === '•' || text === '.') return 'P';
     if (text === '-') return '-';
-    if (text === 'T') {
-      if (color === 'green') return 'V';
-      if (color === 'red') return 'R';
-      if (color === 'purple') return 'S';
-      return 'T';
-    }
+    if (text === 'T') return 'T';
     return null;
   }
 
@@ -345,9 +341,10 @@
     return person.days.reduce((sum, state) => {
       if (['T', 'V', 'R'].includes(state)) sum.work++;
       if (state === 'F') sum.off++;
+      if (state === 'FA') sum.vacation++;
       if (state === 'R') sum.review++;
       return sum;
-    }, { work: 0, off: 0, review: 0 });
+    }, { work: 0, off: 0, vacation: 0, review: 0 });
   }
 
   function drawPdf(doc, person, index, total, period) {
@@ -370,12 +367,14 @@
     if (person.situation) doc.text('Situação da escala: ' + person.situation, margin, 38);
     doc.text(`${index + 1} de ${total} colaboradores`, pageW - margin, 12, { align: 'right' });
 
-    const metricY = 46, metricH = 20, gap = 4, metricW = (pageW - margin * 2 - gap * 2) / 3;
+    const metricY = 46, metricH = 20, gap = 4;
     const metrics = [
       ['HORAS PREVISTAS', person.hours || 'Não informado'],
       ['DIAS DE TRABALHO', String(summary.work)],
       ['FOLGAS', String(summary.off)],
+      ['FÉRIAS', String(summary.vacation)],
     ];
+    const metricW = (pageW - margin * 2 - gap * (metrics.length - 1)) / metrics.length;
     metrics.forEach((metric, i) => {
       const x = margin + i * (metricW + gap);
       doc.setFillColor(245, 248, 251); doc.setDrawColor(219, 227, 236); doc.roundedRect(x, metricY, metricW, metricH, 2, 2, 'FD');
@@ -402,6 +401,7 @@
       T: { text: [37, 120, 184], fill: [233, 244, 255], edge: [177, 211, 244] },
       V: { text: [28, 127, 91], fill: [230, 248, 240], edge: [176, 226, 204] },
       F: { text: [150, 103, 13], fill: [255, 247, 224], edge: [241, 215, 151] },
+      FA: { text: [103, 78, 174], fill: [244, 239, 255], edge: [209, 195, 242] },
       R: { text: [171, 68, 53], fill: [255, 239, 235], edge: [244, 192, 183] },
       S: { text: [103, 78, 174], fill: [244, 239, 255], edge: [209, 195, 242] },
       P: { text: [91, 108, 124], fill: [242, 245, 248], edge: [214, 222, 230] },
@@ -419,7 +419,7 @@
       const label = STATE_SHORT[state] || STATE_SHORT[''];
       const chipW = dayW - 5, chipH = 8, chipY = y + 8;
       doc.setFillColor(...colors.fill); doc.setDrawColor(...colors.edge); doc.roundedRect(x + 2.5, chipY, chipW, chipH, 1.3, 1.3, 'FD');
-      doc.setTextColor(...colors.text); doc.setFont('helvetica', 'bold'); doc.setFontSize(5.6);
+      doc.setTextColor(...colors.text); doc.setFont('helvetica', 'bold'); doc.setFontSize(state === 'FA' ? 4.8 : 5.6);
       doc.text(label, x + dayW / 2, chipY + 5.2, { align: 'center', maxWidth: chipW - 1 });
       if (state === 'R') {
         doc.setFont('helvetica', 'normal'); doc.setFontSize(5); doc.setTextColor(105, 119, 138);
@@ -430,8 +430,8 @@
     const legendY = gridY + weekdayH + weekCount * rowH + 7;
     doc.setTextColor(18, 39, 61); doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.text('Legenda', margin, legendY);
     const legendItems = [
-      ['T', 'Trabalho a validar', statusColors.T], ['V', 'Trabalho validado', statusColors.V],
-      ['F', 'Folga', statusColors.F], ['R', 'Rever horário ou regra', statusColors.R],
+      ['T', 'Trabalho', statusColors.T], ['F', 'Folga', statusColors.F],
+      ['FA', 'F.A - Férias', statusColors.FA], ['R', 'Rever horário ou regra', statusColors.R],
       ['S', 'Sugestão', statusColors.S], ['P', 'A planejar', statusColors.P], ['-', 'Fora da vigência', statusColors['-']],
       ['', 'Fim de semana', { text: [90, 103, 119], fill: [247, 249, 252], edge: [218, 226, 236] }],
     ];
@@ -466,6 +466,7 @@
       T: { text: [37, 120, 184], fill: [233, 244, 255], edge: [177, 211, 244] },
       V: { text: [28, 127, 91], fill: [230, 248, 240], edge: [176, 226, 204] },
       F: { text: [132, 87, 10], fill: [255, 237, 186], edge: [232, 190, 96] },
+      FA: { text: [103, 78, 174], fill: [244, 239, 255], edge: [209, 195, 242] },
       R: { text: [171, 68, 53], fill: [255, 239, 235], edge: [244, 192, 183] },
       S: { text: [103, 78, 174], fill: [244, 239, 255], edge: [209, 195, 242] },
       P: { text: [91, 108, 124], fill: [242, 245, 248], edge: [214, 222, 230] },
@@ -527,7 +528,8 @@
           const pillY = y + (rowH - pillH) / 2;
           doc.roundedRect(x + .7, pillY, dayW - 1.4, pillH, 1.2, 1.2, 'FD');
           doc.setTextColor(...statusColor.text); doc.setFont('helvetica', 'bold'); doc.setFontSize(5.6);
-          doc.text(state, x + dayW / 2, pillY + pillH / 2 + 1.8, { align: 'center' });
+          doc.setFontSize(state === 'FA' ? 4.7 : 5.6);
+          doc.text(state === 'FA' ? 'F.A' : state, x + dayW / 2, pillY + pillH / 2 + 1.8, { align: 'center' });
         }
       });
     });
@@ -543,7 +545,7 @@
     doc.setTextColor(18, 39, 61); doc.setFont('helvetica', 'bold'); doc.setFontSize(7);
     doc.text('LEGENDA', margin, legendTop);
     const legendRows = [
-      [['T', 'Trabalho a validar'], ['V', 'Trabalho validado'], ['F', 'Folga'], ['R', 'Rever horário']],
+      [['T', 'Trabalho'], ['F', 'Folga'], ['FA', 'Férias (F.A)'], ['R', 'Rever horário']],
       [['S', 'Sugestão'], ['P', 'A planejar'], ['-', 'Fora da vigência'], ['', 'Fim de semana']],
     ];
     legendRows.forEach((row, rowIndex) => {
