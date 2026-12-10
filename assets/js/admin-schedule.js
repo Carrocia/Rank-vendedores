@@ -476,12 +476,12 @@
     const pageH = doc.internal.pageSize.getHeight();
     const margin = 8;
     const monthName = MONTHS[period.month];
-    const tableX = margin, headerY = 37, headerH = 13;
+    const tableX = margin, headerY = 39, headerH = 15;
     const tableW = pageW - margin * 2;
-    const nameW = 64;
+    const nameW = 72;
     const dayW = (tableW - nameW) / period.daysInMonth;
     const dayStartX = tableX + nameW;
-    const rowH = Math.min(19.5, 108 / Math.max(pagePeople.length, 1));
+    const rowH = Math.min(22, 108 / Math.max(pagePeople.length, 1));
     const colors = {
       T: { text: [37, 120, 184], fill: [233, 244, 255], edge: [177, 211, 244] },
       V: { text: [28, 127, 91], fill: [230, 248, 240], edge: [176, 226, 204] },
@@ -496,11 +496,20 @@
 
     doc.setFillColor(25, 193, 211); doc.rect(0, 0, pageW * .46, 2.2, 'F');
     doc.setFillColor(76, 105, 255); doc.rect(pageW * .46, 0, pageW * .54, 2.2, 'F');
-    doc.setTextColor(18, 39, 61); doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5);
-    doc.text('UNI INTERNET  /  ESCALA DA EQUIPE', margin, 10);
-    doc.setFontSize(17); doc.text(`${monthName.toLocaleUpperCase('pt-BR')} ${period.year}`, margin, 21);
-    doc.setTextColor(91, 107, 124); doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5);
-    doc.text(`${monthSchedule.people.length} colaboradores  ·  dias organizados de 01 a ${String(period.daysInMonth).padStart(2, '0')}`, margin, 28);
+    const logoColorida = document.querySelector('.header-logo .logo-light')?.src;
+    if (logoColorida) {
+      try { doc.addImage(logoColorida, 'PNG', margin, 4, 25, 16.7); }
+      catch (error) { console.warn('[escala mensal] não foi possível inserir a logo colorida:', error); }
+    }
+    const filialNome = window.FILIAL_ATUAL?.nome || document.getElementById('filial-atual-nome')?.textContent?.trim() || 'UNI Internet';
+    const titleX = margin + 30;
+    doc.setTextColor(71, 91, 112); doc.setFont('helvetica', 'bold'); doc.setFontSize(7);
+    doc.text('ESCALA DA EQUIPE', titleX, 8);
+    doc.setTextColor(18, 39, 61); doc.setFontSize(10);
+    doc.text(filialNome, titleX, 14, { maxWidth: 170 });
+    doc.setFontSize(16); doc.text(`${monthName.toLocaleUpperCase('pt-BR')} ${period.year}`, titleX, 23);
+    doc.setTextColor(91, 107, 124); doc.setFont('helvetica', 'normal'); doc.setFontSize(7);
+    doc.text(`${monthSchedule.people.length} colaboradores · dias 01 a ${String(period.daysInMonth).padStart(2, '0')}`, titleX, 30);
     doc.setFont('helvetica', 'bold'); doc.setFontSize(6.5);
     doc.text(pageCount > 1 ? `EQUIPE  ·  PÁGINA ${pageIndex + 1} DE ${pageCount}` : 'VISÃO MENSAL DA EQUIPE', pageW - margin, 12, { align: 'right' });
 
@@ -513,12 +522,12 @@
       const columnX = dayStartX + (day - 1) * dayW;
       const weekday = new Date(period.year, period.month, day).getDay();
       const weekend = weekday === 0 || weekday === 6;
-      doc.setFillColor(...(weekend ? [224, 232, 241] : [233, 240, 247]));
+      doc.setFillColor(...(weekend ? [217, 229, 240] : [233, 240, 247]));
       doc.setDrawColor(211, 221, 232); doc.rect(columnX, headerY, dayW, headerH, 'FD');
-      doc.setTextColor(63, 81, 101); doc.setFont('helvetica', 'bold'); doc.setFontSize(5.6);
-      doc.text(String(day).padStart(2, '0'), columnX + dayW / 2, headerY + 5.5, { align: 'center' });
-      doc.setTextColor(105, 119, 136); doc.setFontSize(4.1);
-      doc.text(weekdayShort[weekday], columnX + dayW / 2, headerY + 10.3, { align: 'center' });
+      doc.setTextColor(48, 66, 86); doc.setFont('helvetica', 'bold'); doc.setFontSize(6.1);
+      doc.text(String(day).padStart(2, '0'), columnX + dayW / 2, headerY + 6, { align: 'center' });
+      doc.setTextColor(78, 96, 116); doc.setFontSize(4.5);
+      doc.text(weekdayShort[weekday], columnX + dayW / 2, headerY + 11.8, { align: 'center' });
     }
     pagePeople.forEach((person, index) => {
       const y = headerY + headerH + index * rowH;
@@ -526,7 +535,7 @@
       doc.setFillColor(...rowFill); doc.setDrawColor(222, 229, 236); doc.rect(tableX, y, nameW, rowH, 'FD');
       doc.setFillColor(25, 193, 211); doc.rect(tableX, y, 1.2, rowH, 'F');
       const name = person.name || 'Colaborador';
-      doc.setTextColor(18, 39, 61); doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5);
+      doc.setTextColor(18, 39, 61); doc.setFont('helvetica', 'bold'); doc.setFontSize(9.2);
       while (doc.getTextWidth(name) > nameW - 9 && doc.getFontSize() > 6) doc.setFontSize(doc.getFontSize() - .2);
       doc.text(name, tableX + 4, y + rowH / 2 + 2.8, { maxWidth: nameW - 9 });
 
@@ -536,12 +545,14 @@
         const weekday = new Date(period.year, period.month, day).getDay();
         const weekend = weekday === 0 || weekday === 6;
         const statusColor = colors[state] || colors[''];
-        doc.setFillColor(...(weekend ? [247, 249, 252] : rowFill));
+        doc.setFillColor(...(weekend ? [239, 244, 249] : rowFill));
         doc.setDrawColor(229, 234, 240); doc.rect(x, y, dayW, rowH, 'FD');
         if (state === '-') {
-          // Dias fora da vigência ficam discretos, sem repetir um traço em cada célula.
-          doc.setFillColor(241, 244, 248); doc.setDrawColor(229, 234, 240);
+          // Hífen explícito no arquivo do RH indica fora da vigência; célula vazia é ausência de marcação.
+          doc.setFillColor(225, 233, 241); doc.setDrawColor(215, 224, 233);
           doc.rect(x + .3, y + .3, dayW - .6, rowH - .6, 'FD');
+          doc.setTextColor(125, 140, 156); doc.setFont('helvetica', 'normal'); doc.setFontSize(6.4);
+          doc.text('—', x + dayW / 2, y + rowH / 2 + 2, { align: 'center' });
         } else if (state) {
           doc.setFillColor(...statusColor.fill); doc.setDrawColor(...statusColor.edge);
           const pillH = Math.min(7.5, rowH - 4);
@@ -559,34 +570,40 @@
     for (let day = 1; day < period.daysInMonth; day++) {
       if (new Date(period.year, period.month, day).getDay() !== 0) continue;
       const x = dayStartX + day * dayW;
-      doc.setDrawColor(166, 181, 198); doc.setLineWidth(.35); doc.line(x, headerY, x, tableBottom);
+      doc.setDrawColor(137, 156, 175); doc.setLineWidth(.5); doc.line(x, headerY, x, tableBottom);
     }
-    const legendTop = Math.max(tableBottom + 8, 160);
+    doc.setLineWidth(.2);
+    const legendTop = tableBottom + 8;
     doc.setTextColor(18, 39, 61); doc.setFont('helvetica', 'bold'); doc.setFontSize(7);
     doc.text('LEGENDA', margin, legendTop);
-    const legendRows = [
-      [['T', 'Trabalho'], ['F', 'Folga'], ['FA', 'Férias (F.A)'], ['R', 'Rever horário']],
-      [['S', 'Sugestão'], ['P', 'A planejar'], ['-', 'Fora da vigência'], ['', 'Fim de semana']],
-    ];
-    legendRows.forEach((row, rowIndex) => {
-      let x = margin;
-      const y = legendTop + 8 + rowIndex * 8;
-      row.forEach(([code, label]) => {
-        const statusColor = code ? colors[code] : { text: [90, 103, 119], fill: [247, 249, 252], edge: [218, 226, 236] };
-        doc.setFillColor(...statusColor.fill); doc.setDrawColor(...statusColor.edge);
-        doc.roundedRect(x, y - 3.8, 6, 5.5, 1, 1, 'FD');
-        if (code) {
-          doc.setTextColor(...statusColor.text); doc.setFont('helvetica', 'bold'); doc.setFontSize(5.8);
-          doc.text(code, x + 3, y, { align: 'center' });
-        }
-        doc.setTextColor(94, 108, 124); doc.setFont('helvetica', 'normal'); doc.setFontSize(6.3);
-        doc.text(label, x + 8, y);
-        x += doc.getTextWidth(label) + 21;
-      });
+    const presentStates = new Set(pagePeople.flatMap(person => person.days));
+    const legendItems = [
+      ['T', 'Trabalho'], ['F', 'Folga'], ['FA', 'Férias'], ['R', 'Rever horário'],
+      ['S', 'Sugestão'], ['P', 'A planejar'], ['-', 'Fora da vigência'], ['', 'Sem marcação'],
+    ].filter(([code]) => code ? presentStates.has(code) : presentStates.has(''));
+    if (Array.from({ length: period.daysInMonth }, (_, i) => new Date(period.year, period.month, i + 1).getDay()).some(day => day === 0 || day === 6)) {
+      legendItems.push(['weekend', 'Fim de semana']);
+    }
+    let legendX = margin, legendY = legendTop + 8;
+    legendItems.forEach(([code, label]) => {
+      const swatch = code === 'weekend'
+        ? { text: [78, 96, 116], fill: [239, 244, 249], edge: [211, 221, 232] }
+        : code ? colors[code] : { text: [90, 103, 119], fill: [255, 255, 255], edge: [218, 226, 236] };
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(6.3);
+      const itemW = doc.getTextWidth(label) + 17;
+      if (legendX + itemW > pageW - margin) { legendX = margin; legendY += 8; }
+      doc.setFillColor(...swatch.fill); doc.setDrawColor(...swatch.edge); doc.roundedRect(legendX, legendY - 3.7, 6, 5.5, 1, 1, 'FD');
+      if (code && code !== 'weekend') {
+        doc.setTextColor(...swatch.text); doc.setFont('helvetica', 'bold'); doc.setFontSize(5.8);
+        doc.text(code === 'FA' ? 'F.A' : code, legendX + 3, legendY, { align: 'center' });
+      }
+      doc.setTextColor(74, 91, 109); doc.setFont('helvetica', 'normal'); doc.setFontSize(6.3); doc.text(label, legendX + 8, legendY);
+      legendX += itemW;
     });
     doc.setDrawColor(224, 230, 237); doc.setLineWidth(.2); doc.line(margin, pageH - 10, pageW - margin, pageH - 10);
     doc.setTextColor(117, 128, 140); doc.setFont('helvetica', 'normal'); doc.setFontSize(6.2);
-    doc.text('Escala geral reorganizada a partir do arquivo enviado.', margin, pageH - 5);
+    const origem = monthSchedule.filename === 'Criada do zero' ? 'Montada no painel' : 'Organizada a partir do arquivo do RH';
+    doc.text(`${origem} · ${window.FILIAL_ATUAL?.nome || 'UNI Internet'}`, margin, pageH - 5);
     doc.text(`Página ${pageIndex + 1} de ${pageCount}`, pageW - margin, pageH - 5, { align: 'right' });
   }
 
