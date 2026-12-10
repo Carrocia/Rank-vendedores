@@ -9,16 +9,21 @@
   const status = $('adm-schedule-status');
   const exportButton = $('adm-schedule-export');
   const generalExportButton = $('adm-schedule-export-general');
+  const saveButton = $('adm-schedule-save');
+  const monthInput = $('adm-schedule-month');
+  const printButton = $('adm-schedule-preview-print');
   if (!input || !area || !preview || !people || !status || !exportButton || !generalExportButton) return;
 
   const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   const WEEKDAYS = ['SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB', 'DOM'];
   const STATE_LABELS = { T: 'Trabalho', V: 'Trabalho validado', F: 'Folga', FA: 'Férias', R: 'Rever horário', S: 'Sugestão', P: 'A planejar', '-': 'Fora da vigência', '': 'Sem marcação' };
-  const STATE_SHORT = { T: 'T', V: 'T', F: 'F', FA: 'F.A', R: 'Rever', S: 'Sugestão', P: 'Planejar', '-': 'Fora', '': '-' };
-  const STATE_CYCLE = ['T', 'F', 'FA', ''];
+  const STATE_SHORT = { T: 'T', V: 'T', F: 'F', FA: 'F.A', R: 'Rever', S: 'Sugestão', P: 'Planejar', '-': '', '': '' };
   const MONTH_RE = new RegExp(`\\b(${MONTHS.join('|')})\\s+de\\s+(20\\d{2})\\b`, 'i');
   let schedule = null;
   let pdfJsPromise = null;
+  let brush = 'T', painting = false, undoStack = [], redoStack = [], previewUrl = '';
+  let copiedWeek = null;
+  if (monthInput) { const now = new Date(); monthInput.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`; }
 
   const normalize = value => String(value || '').normalize('NFC').replace(/\s+/g, ' ').trim();
   const normalizeForMatch = value => normalize(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
@@ -275,54 +280,69 @@
     return { period, people: peopleList, filename: file.name };
   }
 
+  function updateDraftLabel() {
+    if (!schedule) return;
+    const label = schedule.id && !schedule.isDirty ? 'salvo' : 'com alterações não salvas';
+    $('adm-schedule-count').textContent = `${schedule.people.length} ${schedule.people.length === 1 ? 'colaborador' : 'colaboradores'} · rascunho ${label}`;
+  }
+
   function renderPreview() {
     if (!schedule) return;
     const monthName = MONTHS[schedule.period.month];
     $('adm-schedule-period').textContent = `Escala de ${monthName} de ${schedule.period.year}`;
-    $('adm-schedule-count').textContent = `${schedule.people.length} ${schedule.people.length === 1 ? 'colaborador reconhecido' : 'colaboradores reconhecidos'}`;
+    updateDraftLabel();
     people.replaceChildren();
+    const weekSelect = $('adm-schedule-week'), oldWeek = Number(weekSelect.value || 0);
+    const mondayOffset = (new Date(schedule.period.year, schedule.period.month, 1).getDay() + 6) % 7;
+    const weekCount = Math.ceil((schedule.period.daysInMonth + mondayOffset) / 7);
+    weekSelect.replaceChildren(...Array.from({ length: weekCount }, (_, index) => {
+      const option = document.createElement('option'), start = Math.max(1, index * 7 - mondayOffset + 1), end = Math.min(schedule.period.daysInMonth, (index + 1) * 7 - mondayOffset);
+      option.value = String(index); option.textContent = `${index + 1} · ${String(start).padStart(2, '0')}–${String(end).padStart(2, '0')}`; return option;
+    }));
+    weekSelect.value = String(Math.min(oldWeek, weekCount - 1));
+    $('adm-schedule-paste-week').disabled = !copiedWeek;
+    const wrap = document.createElement('div'); wrap.className = 'adm-schedule-board-wrap';
+    const table = document.createElement('table'); table.className = 'adm-schedule-board';
+    const head = document.createElement('thead'), headerRow = document.createElement('tr');
+    const nameHead = document.createElement('th'); nameHead.className = 'adm-schedule-name-cell'; nameHead.textContent = 'COLABORADOR'; headerRow.appendChild(nameHead);
+    const weekdayShort = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'];
+    for (let day = 1; day <= schedule.period.daysInMonth; day++) {
+      const th = document.createElement('th'); th.innerHTML = `<span>${weekdayShort[new Date(schedule.period.year, schedule.period.month, day).getDay()]}</span><strong>${String(day).padStart(2, '0')}</strong>`;
+      if ([0, 6].includes(new Date(schedule.period.year, schedule.period.month, day).getDay())) th.classList.add('is-weekend');
+      headerRow.appendChild(th);
+    }
+    head.appendChild(headerRow); table.appendChild(head);
+    const body = document.createElement('tbody');
     schedule.people.forEach((person, personIndex) => {
-      const card = document.createElement('article');
-      card.className = 'adm-schedule-person';
-      const heading = document.createElement('div');
-      heading.className = 'adm-schedule-person-head';
-      const nameField = createField('Nome do colaborador', 'text', person.name);
-      nameField.input.dataset.person = String(personIndex);
-      nameField.input.dataset.field = 'name';
-      const hoursField = createField('Horas no mês', 'text', person.hours);
-      hoursField.input.dataset.person = String(personIndex);
-      hoursField.input.dataset.field = 'hours';
-      const situationField = createField('Situação', 'text', person.situation);
-      situationField.input.dataset.person = String(personIndex);
-      situationField.input.dataset.field = 'situation';
-      heading.append(nameField.wrap, hoursField.wrap, situationField.wrap);
-      card.appendChild(heading);
-      const days = document.createElement('div');
-      days.className = 'adm-schedule-days';
-      person.days.forEach((state, dayIndex) => {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'adm-schedule-day';
-        button.dataset.person = String(personIndex);
-        button.dataset.day = String(dayIndex);
-        button.dataset.state = state;
-        button.setAttribute('aria-label', `Dia ${dayIndex + 1}: ${STATE_LABELS[state] || STATE_LABELS['']}. Clique para alterar.`);
-        const date = document.createElement('span');
-        date.className = 'adm-schedule-day-date';
-        date.textContent = String(dayIndex + 1).padStart(2, '0');
-        const label = document.createElement('span');
-        label.className = 'adm-schedule-day-state';
-        label.textContent = STATE_SHORT[state] || STATE_SHORT[''];
-        button.append(date, label);
-        days.appendChild(button);
-      });
-      card.appendChild(days);
-      people.appendChild(card);
+      const row = document.createElement('tr'), nameCell = document.createElement('th'); nameCell.className = 'adm-schedule-name-cell';
+      const line = document.createElement('div'); line.className = 'adm-schedule-name-line';
+      const nameField = document.createElement('input'); nameField.value = person.name || ''; nameField.dataset.person = String(personIndex); nameField.dataset.field = 'name'; nameField.setAttribute('aria-label', `Nome do colaborador ${personIndex + 1}`); nameField.autocomplete = 'off';
+      const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'adm-schedule-remove-person'; remove.dataset.removePerson = String(personIndex); remove.setAttribute('aria-label', `Remover ${person.name || 'colaborador'}`); remove.textContent = '×';
+      line.append(nameField, remove); nameCell.appendChild(line);
+      if (person.hours || person.situation) { const details = document.createElement('small'); details.textContent = [person.hours, person.situation].filter(Boolean).join(' · '); nameCell.appendChild(details); }
+      row.appendChild(nameCell);
+      for (let dayIndex = 0; dayIndex < schedule.period.daysInMonth; dayIndex++) {
+        const td = document.createElement('td'); td.className = 'adm-schedule-cell';
+        const state = person.days[dayIndex] || '', date = new Date(schedule.period.year, schedule.period.month, dayIndex + 1);
+        const button = document.createElement('button'); button.type = 'button'; button.className = 'adm-schedule-day'; button.dataset.person = String(personIndex); button.dataset.day = String(dayIndex); button.dataset.state = state;
+        button.setAttribute('aria-label', `${person.name}, ${dayIndex + 1} de ${monthName}: ${STATE_LABELS[state] || 'sem marcação'}`); button.title = button.getAttribute('aria-label');
+        button.textContent = STATE_SHORT[state] || '';
+        if ([0, 6].includes(date.getDay())) td.classList.add('is-weekend');
+        td.appendChild(button); row.appendChild(td);
+      }
+      body.appendChild(row);
     });
+    table.appendChild(body); wrap.appendChild(table); people.appendChild(wrap);
     preview.hidden = false;
     exportButton.disabled = !schedule.people.length;
     generalExportButton.disabled = !schedule.people.length;
+    if (printButton) printButton.disabled = !schedule.people.length;
+    if (saveButton) saveButton.disabled = !schedule.people.length;
+    $('adm-schedule-undo').disabled = !undoStack.length; $('adm-schedule-redo').disabled = !redoStack.length;
   }
+
+  function snapshot() { if (!schedule) return; undoStack.push(JSON.stringify(schedule)); if (undoStack.length > 30) undoStack.shift(); redoStack = []; }
+  function restoreSnapshot(stack, other) { if (!stack.length || !schedule) return; other.push(JSON.stringify(schedule)); schedule = JSON.parse(stack.pop()); schedule.isDirty = true; renderPreview(); }
 
   function createField(labelText, type, value) {
     const wrap = document.createElement('label');
@@ -570,7 +590,31 @@
     doc.text(`Página ${pageIndex + 1} de ${pageCount}`, pageW - margin, pageH - 5, { align: 'right' });
   }
 
-  async function exportPdf(kind = 'individual') {
+  async function buildPdf(kind = 'individual') {
+    if (!schedule || !schedule.people.length) return null;
+    if (!window.jspdf?.jsPDF && typeof carregarLibsAdmin === 'function') await carregarLibsAdmin();
+    const JsPDF = window.jspdf?.jsPDF;
+    if (!JsPDF) throw new Error('O gerador de PDF ainda não está disponível. Tente novamente em instantes.');
+    const rowsPerPage = 7;
+    const overviewPages = Math.ceil(schedule.people.length / rowsPerPage);
+    const doc = new JsPDF({ orientation: kind === 'individual' ? 'portrait' : 'landscape', unit: 'mm', format: 'a4', compress: true });
+    if (kind !== 'individual') {
+      for (let pageIndex = 0; pageIndex < overviewPages; pageIndex++) {
+        if (pageIndex) doc.addPage('a4', 'landscape');
+        const start = pageIndex * rowsPerPage;
+        drawMonthlyOverviewPage(doc, schedule, schedule.people.slice(start, start + rowsPerPage), pageIndex, overviewPages);
+      }
+    }
+    if (kind !== 'general') {
+      schedule.people.forEach((person, index) => {
+        if (kind === 'complete' || index) doc.addPage('a4', 'portrait');
+        drawPdf(doc, person, index, schedule.people.length, schedule.period);
+      });
+    }
+    return doc;
+  }
+
+  async function exportPdf(kind = 'individual', previewOnly = false) {
     if (!schedule || !schedule.people.length) return;
     if (schedule.people.some(person => !normalize(person.name))) {
       setStatus('Preencha o nome de todos os colaboradores antes de gerar o PDF.', 'error');
@@ -583,27 +627,18 @@
     activeButton.textContent = 'Preparando PDF…';
     setStatus(kind === 'general' ? 'Montando a visão geral da equipe…' : 'Montando as páginas individuais…');
     try {
-      if (!window.jspdf?.jsPDF && typeof carregarLibsAdmin === 'function') await carregarLibsAdmin();
-      const JsPDF = window.jspdf?.jsPDF;
-      if (!JsPDF) throw new Error('O gerador de PDF ainda não está disponível. Tente novamente em instantes.');
+      const doc = await buildPdf(kind);
       const monthSlug = MONTHS[schedule.period.month].normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-      if (kind === 'general') {
-        const rowsPerPage = 7;
-        const pageCount = Math.ceil(schedule.people.length / rowsPerPage);
-        const doc = new JsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4', compress: true });
-        for (let pageIndex = 0; pageIndex < pageCount; pageIndex++) {
-          if (pageIndex) doc.addPage('a4', 'landscape');
-          const start = pageIndex * rowsPerPage;
-          drawMonthlyOverviewPage(doc, schedule, schedule.people.slice(start, start + rowsPerPage), pageIndex, pageCount);
-        }
-        doc.save(`Escala_geral_${monthSlug}_${schedule.period.year}.pdf`);
+      if (previewOnly) {
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        previewUrl = URL.createObjectURL(doc.output('blob'));
+        $('adm-schedule-print-frame').src = previewUrl;
+        $('adm-schedule-print-dialog').showModal();
+        setStatus('Prévia pronta. Revise a escala antes de imprimir ou compartilhar.', 'success');
+      } else if (kind === 'general' || kind === 'complete') {
+        doc.save(`Escala_${kind === 'complete' ? 'completa' : 'geral'}_${monthSlug}_${schedule.period.year}.pdf`);
         setStatus(`PDF geral gerado com todos os ${schedule.period.daysInMonth} dias e ${schedule.people.length} colaboradores.`, 'success');
       } else {
-        const doc = new JsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
-        schedule.people.forEach((person, index) => {
-          if (index) doc.addPage('a4', 'portrait');
-          drawPdf(doc, person, index, schedule.people.length, schedule.period);
-        });
         doc.save(`Escala_individual_${monthSlug}_${schedule.period.year}.pdf`);
         setStatus(`PDF individual gerado com ${schedule.people.length} ${schedule.people.length === 1 ? 'página' : 'páginas'}, uma para cada colaborador.`, 'success');
       }
@@ -613,19 +648,67 @@
     } finally {
       exportButton.disabled = !schedule?.people?.length;
       generalExportButton.disabled = !schedule?.people?.length;
+      if (printButton) printButton.disabled = !schedule?.people?.length;
       activeButton.textContent = originalText;
     }
   }
 
+  async function persistDraft() {
+    if (!schedule) return;
+    const db = window._supabase, filialId = Number(window.FILIAL_ATUAL_ID);
+    if (!db || !Number.isInteger(filialId) || filialId <= 0) throw new Error('Não consegui identificar a filial ativa para salvar a escala.');
+    const { data: auth } = await db.auth.getUser();
+    const userId = auth?.user?.id;
+    if (!userId) throw new Error('Sua sessão expirou. Entre novamente para salvar o rascunho.');
+    if (!schedule.id) {
+      const { data: existing, error: lookupError } = await db.from('escalas_mensais').select('id').eq('filial_id', filialId).eq('ano', schedule.period.year).eq('mes', schedule.period.month + 1).maybeSingle();
+      if (lookupError) throw new Error(lookupError.message?.includes('escalas_mensais') ? 'A tabela de escalas ainda não foi criada no Supabase. Aplique supabase/escalas-mensais.sql.' : `Não foi possível conferir se já existe um rascunho: ${lookupError.message}`);
+      if (existing && !confirm('Já existe uma escala salva para este mês. Deseja substituir esse rascunho?')) return false;
+      if (existing) schedule.id = existing.id;
+    }
+    const row = { filial_id: filialId, ano: schedule.period.year, mes: schedule.period.month + 1, dados: { versao: 1, arquivo_origem: schedule.filename || '', period: schedule.period, people: schedule.people }, situacao: 'rascunho', atualizado_por: userId, atualizado_em: new Date().toISOString() };
+    const { data, error } = await db.from('escalas_mensais').upsert(row, { onConflict: 'filial_id,ano,mes' }).select('id').single();
+    if (error) throw new Error(error.message?.includes('escalas_mensais') ? 'A tabela de escalas ainda não foi criada no Supabase. Aplique supabase/escalas-mensais.sql.' : `Falha ao salvar o rascunho: ${error.message}`);
+    schedule.id = data.id; schedule.isDirty = false; renderPreview(); return true;
+  }
+
+  async function loadDraft() {
+    const month = monthInput?.value;
+    if (!month) throw new Error('Selecione o mês da escala.');
+    const [year, monthNumber] = month.split('-').map(Number), filialId = Number(window.FILIAL_ATUAL_ID);
+    const { data, error } = await window._supabase.from('escalas_mensais').select('id,dados').eq('filial_id', filialId).eq('ano', year).eq('mes', monthNumber).maybeSingle();
+    if (error) throw new Error(error.message?.includes('escalas_mensais') ? 'A tabela de escalas ainda não foi criada no Supabase. Aplique supabase/escalas-mensais.sql.' : `Não foi possível carregar o rascunho: ${error.message}`);
+    if (!data) throw new Error('Ainda não há rascunho salvo para esse mês nesta filial.');
+    const payload = data.dados || {};
+    schedule = { id: data.id, isDirty: false, filename: payload.arquivo_origem || 'Rascunho salvo', period: payload.period || { year, month: monthNumber - 1, daysInMonth: new Date(year, monthNumber, 0).getDate() }, people: (payload.people || []).map(person => ({ ...person, days: Array.from({ length: new Date(year, monthNumber, 0).getDate() }, (_, i) => person.days?.[i] || '') })) };
+    $('adm-schedule-file-name').textContent = `Rascunho salvo · ${MONTHS[monthNumber - 1]} de ${year}`;
+    undoStack = []; redoStack = []; renderPreview(); setStatus('Rascunho compartilhado carregado.', 'success');
+  }
+
+  async function createFromTeam() {
+    const [year, monthNumber] = (monthInput?.value || '').split('-').map(Number);
+    if (!year || !monthNumber) throw new Error('Selecione o mês da escala.');
+    if (typeof loadVendedores !== 'function') throw new Error('Não foi possível carregar a equipe ativa da filial.');
+    const vendors = await loadVendedores();
+    if (!vendors.length) throw new Error('Não há vendedores ativos nesta filial para montar a escala.');
+    const daysInMonth = new Date(year, monthNumber, 0).getDate();
+    schedule = { filename: 'Criada do zero', period: { year, month: monthNumber - 1, daysInMonth }, people: vendors.map(person => ({ name: person.nome || '', hours: '', situation: '', days: Array(daysInMonth).fill('') })) };
+    undoStack = []; redoStack = []; renderPreview(); setStatus('Escala criada com os vendedores ativos da filial. Escolha as marcações e salve o rascunho.', 'success');
+  }
+
   function clearSchedule() {
     schedule = null;
+    copiedWeek = null;
+    undoStack = []; redoStack = [];
     input.value = '';
     $('adm-schedule-file-name').textContent = 'A leitura acontece neste navegador; o arquivo não é enviado ao sistema.';
     preview.hidden = true;
     people.replaceChildren();
     exportButton.disabled = true;
     generalExportButton.disabled = true;
-    setStatus('Selecione um PDF para começar.');
+    if (printButton) printButton.disabled = true;
+    if (saveButton) saveButton.disabled = true;
+    setStatus('Selecione um PDF, crie uma escala do zero ou abra um rascunho salvo.');
   }
 
   input.addEventListener('change', async () => {
@@ -639,10 +722,15 @@
     schedule = null;
     preview.hidden = true;
     exportButton.disabled = true;
+    generalExportButton.disabled = true;
+    if (printButton) printButton.disabled = true;
+    if (saveButton) saveButton.disabled = true;
     $('adm-schedule-file-name').textContent = file.name;
     setStatus('Lendo o calendário e identificando colaboradores…');
     try {
       schedule = await readSchedule(file);
+      monthInput.value = `${schedule.period.year}-${String(schedule.period.month + 1).padStart(2, '0')}`;
+      undoStack = []; redoStack = [];
       renderPreview();
       const reviewCount = schedule.people.reduce((sum, person) => sum + person.days.filter(day => day === 'R').length, 0);
       setStatus(reviewCount
@@ -655,28 +743,65 @@
     }
   });
 
-  people.addEventListener('click', event => {
-    const button = event.target.closest('.adm-schedule-day');
-    if (!button || !schedule) return;
-    const personIndex = Number(button.dataset.person), dayIndex = Number(button.dataset.day);
-    const person = schedule.people[personIndex];
-    if (!person || !Number.isInteger(dayIndex)) return;
-    const current = person.days[dayIndex] || '';
-    const next = STATE_CYCLE[(STATE_CYCLE.indexOf(current) + 1) % STATE_CYCLE.length];
-    person.days[dayIndex] = next;
-    button.dataset.state = next;
-    button.querySelector('.adm-schedule-day-state').textContent = STATE_SHORT[next] || STATE_SHORT[''];
-    button.setAttribute('aria-label', `Dia ${dayIndex + 1}: ${STATE_LABELS[next] || STATE_LABELS['']}. Clique para alterar.`);
+  function applyMark(button, remember = false) {
+    if (!schedule) return;
+    const personIndex = Number(button.dataset.person), dayIndex = Number(button.dataset.day), person = schedule.people[personIndex];
+    if (!person || !Number.isInteger(dayIndex) || person.days[dayIndex] === brush) return;
+    if (remember) snapshot();
+    person.days[dayIndex] = brush; schedule.isDirty = true; button.dataset.state = brush; button.textContent = STATE_SHORT[brush] || '';
+    updateDraftLabel();
+    button.setAttribute('aria-label', `${person.name}, ${dayIndex + 1} de ${MONTHS[schedule.period.month]}: ${STATE_LABELS[brush] || 'sem marcação'}`);
+    button.title = button.getAttribute('aria-label');
+  }
+  people.addEventListener('pointerdown', event => {
+    const button = event.target.closest('.adm-schedule-day'); if (!button || !schedule) return;
+    event.preventDefault(); snapshot(); painting = true; applyMark(button);
   });
+  people.addEventListener('pointerover', event => { const button = event.target.closest('.adm-schedule-day'); if (painting && button) applyMark(button); });
+  window.addEventListener('pointerup', () => { painting = false; });
+  people.addEventListener('click', event => { const button = event.target.closest('.adm-schedule-day'); if (button && schedule && button.dataset.state !== brush) { snapshot(); applyMark(button); } });
+  people.addEventListener('click', event => {
+    const remove = event.target.closest('[data-remove-person]'); if (!remove || !schedule) return;
+    snapshot(); schedule.isDirty = true; schedule.people.splice(Number(remove.dataset.removePerson), 1); renderPreview();
+  });
+  document.querySelectorAll('[data-brush]').forEach(button => button.addEventListener('click', () => {
+    brush = button.dataset.brush; document.querySelectorAll('[data-brush]').forEach(option => option.setAttribute('aria-pressed', String(option === button)));
+  }));
 
   people.addEventListener('input', event => {
     const field = event.target.closest('[data-person][data-field]');
     if (!field || !schedule) return;
     const person = schedule.people[Number(field.dataset.person)];
-    if (person) person[field.dataset.field] = field.value;
+    if (person) { person[field.dataset.field] = field.value; schedule.isDirty = true; updateDraftLabel(); }
   });
+  people.addEventListener('focusin', event => { if (event.target.matches('[data-field="name"]')) snapshot(); });
+  $('adm-schedule-undo').addEventListener('click', () => restoreSnapshot(undoStack, redoStack));
+  $('adm-schedule-redo').addEventListener('click', () => restoreSnapshot(redoStack, undoStack));
+  $('adm-schedule-add-person').addEventListener('click', () => {
+    if (!schedule) return; const name = prompt('Nome do colaborador:'); if (!normalize(name)) return;
+    snapshot(); schedule.isDirty = true; schedule.people.push({ name: titleCasePortuguese(name), hours: '', situation: '', days: Array(schedule.period.daysInMonth).fill('') }); renderPreview();
+  });
+  $('adm-schedule-copy-week').addEventListener('click', () => {
+    if (!schedule) return;
+    const mondayOffset = (new Date(schedule.period.year, schedule.period.month, 1).getDay() + 6) % 7, start = Number($('adm-schedule-week').value) * 7 - mondayOffset;
+    copiedWeek = schedule.people.map(person => Array.from({ length: 7 }, (_, offset) => person.days[start + offset] || ''));
+    $('adm-schedule-paste-week').disabled = false; setStatus('Semana copiada. Escolha outra semana e aplique para replicar as marcações.', 'success');
+  });
+  $('adm-schedule-paste-week').addEventListener('click', () => {
+    if (!schedule || !copiedWeek) return; snapshot();
+    const mondayOffset = (new Date(schedule.period.year, schedule.period.month, 1).getDay() + 6) % 7, start = Number($('adm-schedule-week').value) * 7 - mondayOffset;
+    schedule.people.forEach((person, personIndex) => copiedWeek[personIndex]?.forEach((state, offset) => { if (start + offset >= 0 && start + offset < person.days.length) person.days[start + offset] = state; }));
+    schedule.isDirty = true;
+    renderPreview(); setStatus('Marcações copiadas para a semana selecionada.', 'success');
+  });
+  $('adm-schedule-create').addEventListener('click', async () => { try { await createFromTeam(); } catch (error) { setStatus(error.message, 'error'); } });
+  $('adm-schedule-load').addEventListener('click', async () => { try { setStatus('Buscando rascunho…'); await loadDraft(); } catch (error) { setStatus(error.message, 'error'); } });
+  saveButton?.addEventListener('click', async () => { saveButton.disabled = true; setStatus('Salvando rascunho da filial…'); try { if (await persistDraft()) setStatus('Rascunho salvo para esta filial e este mês.', 'success'); else setStatus('O rascunho existente foi mantido.'); } catch (error) { setStatus(error.message, 'error'); } finally { saveButton.disabled = !schedule?.people?.length; } });
   exportButton.addEventListener('click', () => exportPdf('individual'));
   generalExportButton.addEventListener('click', () => exportPdf('general'));
+  printButton?.addEventListener('click', () => exportPdf('general', true));
+  $('adm-schedule-print-close')?.addEventListener('click', () => $('adm-schedule-print-dialog').close());
+  $('adm-schedule-print-dialog')?.addEventListener('close', () => { if (previewUrl) URL.revokeObjectURL(previewUrl); previewUrl = ''; });
   $('adm-schedule-clear')?.addEventListener('click', clearSchedule);
   area.addEventListener('dragover', event => { event.preventDefault(); area.classList.add('is-dragging'); });
   area.addEventListener('dragleave', () => area.classList.remove('is-dragging'));
