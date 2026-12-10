@@ -456,17 +456,16 @@
     const pageH = doc.internal.pageSize.getHeight();
     const margin = 8;
     const monthName = MONTHS[period.month];
-    const tableX = margin, headerY = 39, headerH = 13, rowH = 16.5;
+    const tableX = margin, headerY = 37, headerH = 13;
     const tableW = pageW - margin * 2;
-    const nameW = 61, workDaysW = 17, hoursW = 21;
-    const dayW = (tableW - nameW - workDaysW - hoursW) / period.daysInMonth;
+    const nameW = 64;
+    const dayW = (tableW - nameW) / period.daysInMonth;
     const dayStartX = tableX + nameW;
-    const workDaysX = dayStartX + dayW * period.daysInMonth;
-    const hoursX = workDaysX + workDaysW;
+    const rowH = Math.min(19.5, 108 / Math.max(pagePeople.length, 1));
     const colors = {
       T: { text: [37, 120, 184], fill: [233, 244, 255], edge: [177, 211, 244] },
       V: { text: [28, 127, 91], fill: [230, 248, 240], edge: [176, 226, 204] },
-      F: { text: [150, 103, 13], fill: [255, 247, 224], edge: [241, 215, 151] },
+      F: { text: [132, 87, 10], fill: [255, 237, 186], edge: [232, 190, 96] },
       R: { text: [171, 68, 53], fill: [255, 239, 235], edge: [244, 192, 183] },
       S: { text: [103, 78, 174], fill: [244, 239, 255], edge: [209, 195, 242] },
       P: { text: [91, 108, 124], fill: [242, 245, 248], edge: [214, 222, 230] },
@@ -477,13 +476,12 @@
     doc.setFillColor(25, 193, 211); doc.rect(0, 0, pageW * .46, 2.2, 'F');
     doc.setFillColor(76, 105, 255); doc.rect(pageW * .46, 0, pageW * .54, 2.2, 'F');
     doc.setTextColor(18, 39, 61); doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5);
-    doc.text('UNI INTERNET  /  DEPARTAMENTO PESSOAL', margin, 10);
-    doc.setFontSize(15); doc.text('Escala geral do mês', margin, 20);
-    doc.setTextColor(91, 107, 124); doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
-    doc.text(`${monthName.toLocaleUpperCase('pt-BR')} ${period.year}  ·  ${monthSchedule.people.length} colaboradores  ·  ${period.daysInMonth} dias`, margin, 26);
-    doc.setFontSize(6.5);
-    doc.text(pageCount > 1 ? `Equipe — continuação ${pageIndex + 1} de ${pageCount}` : 'Visão mensal de toda a equipe', pageW - margin, 11, { align: 'right' });
-    doc.text('Marcações conferidas na prévia antes da geração', pageW - margin, 17, { align: 'right' });
+    doc.text('UNI INTERNET  /  ESCALA DA EQUIPE', margin, 10);
+    doc.setFontSize(17); doc.text(`${monthName.toLocaleUpperCase('pt-BR')} ${period.year}`, margin, 21);
+    doc.setTextColor(91, 107, 124); doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5);
+    doc.text(`${monthSchedule.people.length} colaboradores  ·  dias organizados de 01 a ${String(period.daysInMonth).padStart(2, '0')}`, margin, 28);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(6.5);
+    doc.text(pageCount > 1 ? `EQUIPE  ·  PÁGINA ${pageIndex + 1} DE ${pageCount}` : 'VISÃO MENSAL DA EQUIPE', pageW - margin, 12, { align: 'right' });
 
     doc.setFillColor(233, 240, 247); doc.setDrawColor(211, 221, 232);
     doc.rect(tableX, headerY, nameW, headerH, 'FD');
@@ -498,28 +496,18 @@
       doc.setDrawColor(211, 221, 232); doc.rect(columnX, headerY, dayW, headerH, 'FD');
       doc.setTextColor(63, 81, 101); doc.setFont('helvetica', 'bold'); doc.setFontSize(5.6);
       doc.text(String(day).padStart(2, '0'), columnX + dayW / 2, headerY + 5.5, { align: 'center' });
-      doc.setTextColor(105, 119, 136); doc.setFontSize(3.5);
+      doc.setTextColor(105, 119, 136); doc.setFontSize(4.1);
       doc.text(weekdayShort[weekday], columnX + dayW / 2, headerY + 10.3, { align: 'center' });
     }
-    doc.setFillColor(233, 240, 247); doc.setDrawColor(211, 221, 232);
-    doc.rect(workDaysX, headerY, workDaysW, headerH, 'FD');
-    doc.rect(hoursX, headerY, hoursW, headerH, 'FD');
-    doc.setTextColor(63, 81, 101); doc.setFont('helvetica', 'bold'); doc.setFontSize(5.2);
-    doc.text('DIAS TRAB.', workDaysX + workDaysW / 2, headerY + 8, { align: 'center' });
-    doc.text('HORAS', hoursX + hoursW / 2, headerY + 8, { align: 'center' });
-
     pagePeople.forEach((person, index) => {
       const y = headerY + headerH + index * rowH;
-      const summary = daysSummary(person);
       const rowFill = index % 2 ? [249, 251, 253] : [255, 255, 255];
       doc.setFillColor(...rowFill); doc.setDrawColor(222, 229, 236); doc.rect(tableX, y, nameW, rowH, 'FD');
+      doc.setFillColor(25, 193, 211); doc.rect(tableX, y, 1.2, rowH, 'F');
       const name = person.name || 'Colaborador';
-      doc.setTextColor(18, 39, 61); doc.setFont('helvetica', 'bold'); doc.setFontSize(8);
-      while (doc.getTextWidth(name) > nameW - 6 && doc.getFontSize() > 5.6) doc.setFontSize(doc.getFontSize() - .2);
-      doc.text(name, tableX + 3, y + 7.2, { maxWidth: nameW - 6 });
-      doc.setTextColor(105, 119, 136); doc.setFont('helvetica', 'normal'); doc.setFontSize(5.5);
-      const subline = person.situation ? `Situação: ${person.situation}` : 'Escala mensal';
-      doc.text(subline, tableX + 3, y + 12.7, { maxWidth: nameW - 6 });
+      doc.setTextColor(18, 39, 61); doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5);
+      while (doc.getTextWidth(name) > nameW - 9 && doc.getFontSize() > 6) doc.setFontSize(doc.getFontSize() - .2);
+      doc.text(name, tableX + 4, y + rowH / 2 + 2.8, { maxWidth: nameW - 9 });
 
       person.days.forEach((state, dayIndex) => {
         const day = dayIndex + 1;
@@ -529,28 +517,29 @@
         const statusColor = colors[state] || colors[''];
         doc.setFillColor(...(weekend ? [247, 249, 252] : rowFill));
         doc.setDrawColor(229, 234, 240); doc.rect(x, y, dayW, rowH, 'FD');
-        if (state) {
+        if (state === '-') {
+          // Dias fora da vigência ficam discretos, sem repetir um traço em cada célula.
+          doc.setFillColor(241, 244, 248); doc.setDrawColor(229, 234, 240);
+          doc.rect(x + .3, y + .3, dayW - .6, rowH - .6, 'FD');
+        } else if (state) {
           doc.setFillColor(...statusColor.fill); doc.setDrawColor(...statusColor.edge);
-          doc.roundedRect(x + .65, y + 5, dayW - 1.3, 6.5, 1, 1, 'FD');
+          const pillH = Math.min(7.5, rowH - 4);
+          const pillY = y + (rowH - pillH) / 2;
+          doc.roundedRect(x + .7, pillY, dayW - 1.4, pillH, 1.2, 1.2, 'FD');
           doc.setTextColor(...statusColor.text); doc.setFont('helvetica', 'bold'); doc.setFontSize(5.6);
-          doc.text(state === '-' ? '–' : state, x + dayW / 2, y + 9.4, { align: 'center' });
+          doc.text(state, x + dayW / 2, pillY + pillH / 2 + 1.8, { align: 'center' });
         }
       });
-      doc.setFillColor(...rowFill); doc.setDrawColor(222, 229, 236); doc.rect(workDaysX, y, workDaysW, rowH, 'FD');
-      doc.rect(hoursX, y, hoursW, rowH, 'FD');
-      doc.setTextColor(18, 39, 61); doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5);
-      doc.text(String(summary.work), workDaysX + workDaysW / 2, y + 9.5, { align: 'center' });
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(6.4);
-      doc.text(person.hours || '—', hoursX + hoursW / 2, y + 9.5, { align: 'center', maxWidth: hoursW - 2 });
     });
 
     const tableBottom = headerY + headerH + pagePeople.length * rowH;
     // Realça a separação de cada semana para facilitar a leitura horizontal.
-    for (let day = 7; day < period.daysInMonth; day += 7) {
+    for (let day = 1; day < period.daysInMonth; day++) {
+      if (new Date(period.year, period.month, day).getDay() !== 0) continue;
       const x = dayStartX + day * dayW;
       doc.setDrawColor(166, 181, 198); doc.setLineWidth(.35); doc.line(x, headerY, x, tableBottom);
     }
-    const legendTop = Math.max(tableBottom + 8, 164);
+    const legendTop = Math.max(tableBottom + 8, 160);
     doc.setTextColor(18, 39, 61); doc.setFont('helvetica', 'bold'); doc.setFontSize(7);
     doc.text('LEGENDA', margin, legendTop);
     const legendRows = [
