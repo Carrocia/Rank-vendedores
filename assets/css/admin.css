@@ -30,13 +30,14 @@
 .adm-schedule-heading h2 { margin:0 0 4px; color:var(--text); font-size:1.02rem; }
 .adm-schedule-heading p { margin:0; color:var(--text-muted); font-size:.82rem; line-height:1.5; }
 .adm-schedule-upload-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:stretch; gap:12px; }
+.adm-schedule-export-actions { display:flex; flex-direction:column; justify-content:center; gap:8px; }
 .adm-schedule-drop { position:relative; min-width:0; display:flex; flex-direction:column; justify-content:center; gap:5px; padding:15px 17px; border:1px dashed rgba(var(--accent-rgb),.42); border-radius:12px; background:rgba(var(--accent-rgb),.045); cursor:pointer; transition:border-color .18s ease,background .18s ease; }
 .adm-schedule-drop:hover,.adm-schedule-drop.is-dragging { border-color:var(--accent); background:rgba(var(--accent-rgb),.09); }
 .adm-schedule-drop:focus-within { outline:2px solid var(--accent); outline-offset:2px; }
 .adm-schedule-drop input { position:absolute; z-index:1; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
 .adm-schedule-drop-title { color:var(--text); font-size:.86rem; font-weight:800; }
 .adm-schedule-drop-hint { color:var(--text-muted); font-size:.75rem; line-height:1.45; overflow-wrap:anywhere; }
-.adm-schedule-upload-row .adm-btn { align-self:center; min-height:46px; }
+.adm-schedule-upload-row .adm-btn { align-self:stretch; min-height:42px; white-space:nowrap; }
 .adm-schedule-upload-row .adm-btn:disabled { opacity:.48; cursor:not-allowed; transform:none; box-shadow:none; }
 .adm-schedule-status { min-height:1.2em; margin:10px 0 0; color:var(--text-muted); font-size:.78rem; }
 .adm-schedule-status.is-error { color:var(--danger,#ef7070); }
@@ -69,12 +70,14 @@
 @media(max-width:700px) {
   .adm-schedule-tool { padding:16px; }
   .adm-schedule-upload-row { grid-template-columns:1fr; }
-  .adm-schedule-upload-row .adm-btn { width:100%; }
+  .adm-schedule-export-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .adm-schedule-upload-row .adm-btn { width:100%; white-space:normal; }
   .adm-schedule-person-head { grid-template-columns:1fr 1fr; }
   .adm-schedule-person-field:first-child { grid-column:1 / -1; }
   .adm-schedule-days { grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; }
   .adm-schedule-day { min-height:48px; }
 }
+@media(max-width:420px) { .adm-schedule-export-actions { grid-template-columns:1fr; } }
 #adm-trigger:hover {
   background: rgba(var(--accent-rgb),0.12); border-color: var(--accent);
   color: var(--accent);

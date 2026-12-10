@@ -8,7 +8,8 @@
   const people = $('adm-schedule-people');
   const status = $('adm-schedule-status');
   const exportButton = $('adm-schedule-export');
-  if (!input || !area || !preview || !people || !status || !exportButton) return;
+  const generalExportButton = $('adm-schedule-export-general');
+  if (!input || !area || !preview || !people || !status || !exportButton || !generalExportButton) return;
 
   const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   const WEEKDAYS = ['SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB', 'DOM'];
@@ -324,6 +325,7 @@
     });
     preview.hidden = false;
     exportButton.disabled = !schedule.people.length;
+    generalExportButton.disabled = !schedule.people.length;
   }
 
   function createField(labelText, type, value) {
@@ -448,33 +450,179 @@
     doc.text(`Página ${index + 1} de ${total}`, pageW - margin, pageH - 8, { align: 'right' });
   }
 
-  async function exportPdf() {
+  function drawMonthlyOverviewPage(doc, monthSchedule, pagePeople, pageIndex, pageCount) {
+    const { period } = monthSchedule;
+    const pageW = doc.internal.pageSize.getWidth();
+    const pageH = doc.internal.pageSize.getHeight();
+    const margin = 8;
+    const monthName = MONTHS[period.month];
+    const tableX = margin, headerY = 39, headerH = 13, rowH = 16.5;
+    const tableW = pageW - margin * 2;
+    const nameW = 61, workDaysW = 17, hoursW = 21;
+    const dayW = (tableW - nameW - workDaysW - hoursW) / period.daysInMonth;
+    const dayStartX = tableX + nameW;
+    const workDaysX = dayStartX + dayW * period.daysInMonth;
+    const hoursX = workDaysX + workDaysW;
+    const colors = {
+      T: { text: [37, 120, 184], fill: [233, 244, 255], edge: [177, 211, 244] },
+      V: { text: [28, 127, 91], fill: [230, 248, 240], edge: [176, 226, 204] },
+      F: { text: [150, 103, 13], fill: [255, 247, 224], edge: [241, 215, 151] },
+      R: { text: [171, 68, 53], fill: [255, 239, 235], edge: [244, 192, 183] },
+      S: { text: [103, 78, 174], fill: [244, 239, 255], edge: [209, 195, 242] },
+      P: { text: [91, 108, 124], fill: [242, 245, 248], edge: [214, 222, 230] },
+      '-': { text: [117, 128, 140], fill: [247, 248, 250], edge: [225, 229, 234] },
+      '': { text: [117, 128, 140], fill: [255, 255, 255], edge: [225, 229, 234] },
+    };
+
+    doc.setFillColor(25, 193, 211); doc.rect(0, 0, pageW * .46, 2.2, 'F');
+    doc.setFillColor(76, 105, 255); doc.rect(pageW * .46, 0, pageW * .54, 2.2, 'F');
+    doc.setTextColor(18, 39, 61); doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5);
+    doc.text('UNI INTERNET  /  DEPARTAMENTO PESSOAL', margin, 10);
+    doc.setFontSize(15); doc.text('Escala geral do mês', margin, 20);
+    doc.setTextColor(91, 107, 124); doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
+    doc.text(`${monthName.toLocaleUpperCase('pt-BR')} ${period.year}  ·  ${monthSchedule.people.length} colaboradores  ·  ${period.daysInMonth} dias`, margin, 26);
+    doc.setFontSize(6.5);
+    doc.text(pageCount > 1 ? `Equipe — continuação ${pageIndex + 1} de ${pageCount}` : 'Visão mensal de toda a equipe', pageW - margin, 11, { align: 'right' });
+    doc.text('Marcações conferidas na prévia antes da geração', pageW - margin, 17, { align: 'right' });
+
+    doc.setFillColor(233, 240, 247); doc.setDrawColor(211, 221, 232);
+    doc.rect(tableX, headerY, nameW, headerH, 'FD');
+    doc.setTextColor(63, 81, 101); doc.setFont('helvetica', 'bold'); doc.setFontSize(5.7);
+    doc.text('COLABORADOR', tableX + 3, headerY + 8);
+    const weekdayShort = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'];
+    for (let day = 1; day <= period.daysInMonth; day++) {
+      const columnX = dayStartX + (day - 1) * dayW;
+      const weekday = new Date(period.year, period.month, day).getDay();
+      const weekend = weekday === 0 || weekday === 6;
+      doc.setFillColor(...(weekend ? [224, 232, 241] : [233, 240, 247]));
+      doc.setDrawColor(211, 221, 232); doc.rect(columnX, headerY, dayW, headerH, 'FD');
+      doc.setTextColor(63, 81, 101); doc.setFont('helvetica', 'bold'); doc.setFontSize(5.6);
+      doc.text(String(day).padStart(2, '0'), columnX + dayW / 2, headerY + 5.5, { align: 'center' });
+      doc.setTextColor(105, 119, 136); doc.setFontSize(3.5);
+      doc.text(weekdayShort[weekday], columnX + dayW / 2, headerY + 10.3, { align: 'center' });
+    }
+    doc.setFillColor(233, 240, 247); doc.setDrawColor(211, 221, 232);
+    doc.rect(workDaysX, headerY, workDaysW, headerH, 'FD');
+    doc.rect(hoursX, headerY, hoursW, headerH, 'FD');
+    doc.setTextColor(63, 81, 101); doc.setFont('helvetica', 'bold'); doc.setFontSize(5.2);
+    doc.text('DIAS TRAB.', workDaysX + workDaysW / 2, headerY + 8, { align: 'center' });
+    doc.text('HORAS', hoursX + hoursW / 2, headerY + 8, { align: 'center' });
+
+    pagePeople.forEach((person, index) => {
+      const y = headerY + headerH + index * rowH;
+      const summary = daysSummary(person);
+      const rowFill = index % 2 ? [249, 251, 253] : [255, 255, 255];
+      doc.setFillColor(...rowFill); doc.setDrawColor(222, 229, 236); doc.rect(tableX, y, nameW, rowH, 'FD');
+      const name = person.name || 'Colaborador';
+      doc.setTextColor(18, 39, 61); doc.setFont('helvetica', 'bold'); doc.setFontSize(8);
+      while (doc.getTextWidth(name) > nameW - 6 && doc.getFontSize() > 5.6) doc.setFontSize(doc.getFontSize() - .2);
+      doc.text(name, tableX + 3, y + 7.2, { maxWidth: nameW - 6 });
+      doc.setTextColor(105, 119, 136); doc.setFont('helvetica', 'normal'); doc.setFontSize(5.5);
+      const subline = person.situation ? `Situação: ${person.situation}` : 'Escala mensal';
+      doc.text(subline, tableX + 3, y + 12.7, { maxWidth: nameW - 6 });
+
+      person.days.forEach((state, dayIndex) => {
+        const day = dayIndex + 1;
+        const x = dayStartX + dayIndex * dayW;
+        const weekday = new Date(period.year, period.month, day).getDay();
+        const weekend = weekday === 0 || weekday === 6;
+        const statusColor = colors[state] || colors[''];
+        doc.setFillColor(...(weekend ? [247, 249, 252] : rowFill));
+        doc.setDrawColor(229, 234, 240); doc.rect(x, y, dayW, rowH, 'FD');
+        if (state) {
+          doc.setFillColor(...statusColor.fill); doc.setDrawColor(...statusColor.edge);
+          doc.roundedRect(x + .65, y + 5, dayW - 1.3, 6.5, 1, 1, 'FD');
+          doc.setTextColor(...statusColor.text); doc.setFont('helvetica', 'bold'); doc.setFontSize(5.6);
+          doc.text(state === '-' ? '–' : state, x + dayW / 2, y + 9.4, { align: 'center' });
+        }
+      });
+      doc.setFillColor(...rowFill); doc.setDrawColor(222, 229, 236); doc.rect(workDaysX, y, workDaysW, rowH, 'FD');
+      doc.rect(hoursX, y, hoursW, rowH, 'FD');
+      doc.setTextColor(18, 39, 61); doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5);
+      doc.text(String(summary.work), workDaysX + workDaysW / 2, y + 9.5, { align: 'center' });
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(6.4);
+      doc.text(person.hours || '—', hoursX + hoursW / 2, y + 9.5, { align: 'center', maxWidth: hoursW - 2 });
+    });
+
+    const tableBottom = headerY + headerH + pagePeople.length * rowH;
+    // Realça a separação de cada semana para facilitar a leitura horizontal.
+    for (let day = 7; day < period.daysInMonth; day += 7) {
+      const x = dayStartX + day * dayW;
+      doc.setDrawColor(166, 181, 198); doc.setLineWidth(.35); doc.line(x, headerY, x, tableBottom);
+    }
+    const legendTop = Math.max(tableBottom + 8, 164);
+    doc.setTextColor(18, 39, 61); doc.setFont('helvetica', 'bold'); doc.setFontSize(7);
+    doc.text('LEGENDA', margin, legendTop);
+    const legendRows = [
+      [['T', 'Trabalho a validar'], ['V', 'Trabalho validado'], ['F', 'Folga'], ['R', 'Rever horário']],
+      [['S', 'Sugestão'], ['P', 'A planejar'], ['-', 'Fora da vigência'], ['', 'Fim de semana']],
+    ];
+    legendRows.forEach((row, rowIndex) => {
+      let x = margin;
+      const y = legendTop + 8 + rowIndex * 8;
+      row.forEach(([code, label]) => {
+        const statusColor = code ? colors[code] : { text: [90, 103, 119], fill: [247, 249, 252], edge: [218, 226, 236] };
+        doc.setFillColor(...statusColor.fill); doc.setDrawColor(...statusColor.edge);
+        doc.roundedRect(x, y - 3.8, 6, 5.5, 1, 1, 'FD');
+        if (code) {
+          doc.setTextColor(...statusColor.text); doc.setFont('helvetica', 'bold'); doc.setFontSize(5.8);
+          doc.text(code, x + 3, y, { align: 'center' });
+        }
+        doc.setTextColor(94, 108, 124); doc.setFont('helvetica', 'normal'); doc.setFontSize(6.3);
+        doc.text(label, x + 8, y);
+        x += doc.getTextWidth(label) + 21;
+      });
+    });
+    doc.setDrawColor(224, 230, 237); doc.setLineWidth(.2); doc.line(margin, pageH - 10, pageW - margin, pageH - 10);
+    doc.setTextColor(117, 128, 140); doc.setFont('helvetica', 'normal'); doc.setFontSize(6.2);
+    doc.text('Escala geral reorganizada a partir do arquivo enviado.', margin, pageH - 5);
+    doc.text(`Página ${pageIndex + 1} de ${pageCount}`, pageW - margin, pageH - 5, { align: 'right' });
+  }
+
+  async function exportPdf(kind = 'individual') {
     if (!schedule || !schedule.people.length) return;
     if (schedule.people.some(person => !normalize(person.name))) {
       setStatus('Preencha o nome de todos os colaboradores antes de gerar o PDF.', 'error');
       return;
     }
     exportButton.disabled = true;
-    exportButton.textContent = 'Preparando PDF…';
-    setStatus('Montando as páginas para impressão…');
+    generalExportButton.disabled = true;
+    const activeButton = kind === 'general' ? generalExportButton : exportButton;
+    const originalText = activeButton.textContent;
+    activeButton.textContent = 'Preparando PDF…';
+    setStatus(kind === 'general' ? 'Montando a visão geral da equipe…' : 'Montando as páginas individuais…');
     try {
       if (!window.jspdf?.jsPDF && typeof carregarLibsAdmin === 'function') await carregarLibsAdmin();
       const JsPDF = window.jspdf?.jsPDF;
       if (!JsPDF) throw new Error('O gerador de PDF ainda não está disponível. Tente novamente em instantes.');
-      const doc = new JsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
-      schedule.people.forEach((person, index) => {
-        if (index) doc.addPage('a4', 'portrait');
-        drawPdf(doc, person, index, schedule.people.length, schedule.period);
-      });
       const monthSlug = MONTHS[schedule.period.month].normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-      doc.save(`Escala_${monthSlug}_${schedule.period.year}.pdf`);
-      setStatus(`PDF gerado com ${schedule.people.length} ${schedule.people.length === 1 ? 'página' : 'páginas'}, uma para cada colaborador.`, 'success');
+      if (kind === 'general') {
+        const rowsPerPage = 7;
+        const pageCount = Math.ceil(schedule.people.length / rowsPerPage);
+        const doc = new JsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4', compress: true });
+        for (let pageIndex = 0; pageIndex < pageCount; pageIndex++) {
+          if (pageIndex) doc.addPage('a4', 'landscape');
+          const start = pageIndex * rowsPerPage;
+          drawMonthlyOverviewPage(doc, schedule, schedule.people.slice(start, start + rowsPerPage), pageIndex, pageCount);
+        }
+        doc.save(`Escala_geral_${monthSlug}_${schedule.period.year}.pdf`);
+        setStatus(`PDF geral gerado com todos os ${schedule.period.daysInMonth} dias e ${schedule.people.length} colaboradores.`, 'success');
+      } else {
+        const doc = new JsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+        schedule.people.forEach((person, index) => {
+          if (index) doc.addPage('a4', 'portrait');
+          drawPdf(doc, person, index, schedule.people.length, schedule.period);
+        });
+        doc.save(`Escala_individual_${monthSlug}_${schedule.period.year}.pdf`);
+        setStatus(`PDF individual gerado com ${schedule.people.length} ${schedule.people.length === 1 ? 'página' : 'páginas'}, uma para cada colaborador.`, 'success');
+      }
     } catch (error) {
       console.error('[exportarEscalaImpressao]', error);
       setStatus(error.message || 'Não foi possível gerar o PDF. Tente novamente.', 'error');
     } finally {
       exportButton.disabled = !schedule?.people?.length;
-      exportButton.textContent = 'Gerar PDF para impressão';
+      generalExportButton.disabled = !schedule?.people?.length;
+      activeButton.textContent = originalText;
     }
   }
 
@@ -485,6 +633,7 @@
     preview.hidden = true;
     people.replaceChildren();
     exportButton.disabled = true;
+    generalExportButton.disabled = true;
     setStatus('Selecione um PDF para começar.');
   }
 
@@ -535,7 +684,8 @@
     const person = schedule.people[Number(field.dataset.person)];
     if (person) person[field.dataset.field] = field.value;
   });
-  exportButton.addEventListener('click', exportPdf);
+  exportButton.addEventListener('click', () => exportPdf('individual'));
+  generalExportButton.addEventListener('click', () => exportPdf('general'));
   $('adm-schedule-clear')?.addEventListener('click', clearSchedule);
   area.addEventListener('dragover', event => { event.preventDefault(); area.classList.add('is-dragging'); });
   area.addEventListener('dragleave', () => area.classList.remove('is-dragging'));
