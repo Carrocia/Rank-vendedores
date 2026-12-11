@@ -525,11 +525,11 @@
       const columnX = dayStartX + (day - 1) * dayW;
       const weekday = new Date(period.year, period.month, day).getDay();
       const weekend = weekday === 0 || weekday === 6;
-      doc.setFillColor(...(weekend ? [217, 229, 240] : [233, 240, 247]));
+      doc.setFillColor(...(weekend ? [209, 223, 236] : [233, 240, 247]));
       doc.setDrawColor(211, 221, 232); doc.rect(columnX, headerY, dayW, headerH, 'FD');
       doc.setTextColor(48, 66, 86); doc.setFont('helvetica', 'bold'); doc.setFontSize(6.1);
       doc.text(String(day).padStart(2, '0'), columnX + dayW / 2, headerY + 6, { align: 'center' });
-      doc.setTextColor(78, 96, 116); doc.setFontSize(4.5);
+      doc.setTextColor(78, 96, 116); doc.setFontSize(4.9);
       doc.text(weekdayShort[weekday], columnX + dayW / 2, headerY + 11.8, { align: 'center' });
     }
     pagePeople.forEach((person, index) => {
@@ -548,7 +548,7 @@
         const weekday = new Date(period.year, period.month, day).getDay();
         const weekend = weekday === 0 || weekday === 6;
         const statusColor = colors[state] || colors[''];
-        doc.setFillColor(...(weekend ? [239, 244, 249] : rowFill));
+        doc.setFillColor(...(weekend ? [232, 240, 247] : rowFill));
         doc.setDrawColor(229, 234, 240); doc.rect(x, y, dayW, rowH, 'FD');
         if (state === '-') {
           // Hífen explícito no arquivo do RH indica fora da vigência; célula vazia é ausência de marcação.
@@ -563,7 +563,7 @@
           doc.roundedRect(x + .7, pillY, dayW - 1.4, pillH, 1.2, 1.2, 'FD');
           doc.setTextColor(...statusColor.text); doc.setFont('helvetica', 'bold'); doc.setFontSize(5.6);
           doc.setFontSize(state === 'FA' ? 4.7 : 5.6);
-          doc.text(state === 'FA' ? 'F.A' : state, x + dayW / 2, pillY + pillH / 2 + 1.8, { align: 'center' });
+          doc.text(state, x + dayW / 2, pillY + pillH / 2 + 1.8, { align: 'center' });
         }
       });
     });
@@ -591,7 +591,7 @@
     let legendX = margin, legendY = legendTop + 8;
     legendItems.forEach(([code, label]) => {
       const swatch = code === 'weekend'
-        ? { text: [78, 96, 116], fill: [239, 244, 249], edge: [211, 221, 232] }
+        ? { text: [78, 96, 116], fill: [232, 240, 247], edge: [211, 221, 232] }
         : code ? colors[code] : { text: [90, 103, 119], fill: [255, 255, 255], edge: [218, 226, 236] };
       doc.setFont('helvetica', 'normal'); doc.setFontSize(6.3);
       const itemW = doc.getTextWidth(label) + 17;
@@ -607,7 +607,12 @@
     doc.setDrawColor(224, 230, 237); doc.setLineWidth(.2); doc.line(margin, pageH - 10, pageW - margin, pageH - 10);
     doc.setTextColor(117, 128, 140); doc.setFont('helvetica', 'normal'); doc.setFontSize(6.2);
     const origem = monthSchedule.filename === 'Criada do zero' ? 'Montada no painel' : 'Organizada a partir do arquivo do RH';
-    doc.text(`${origem} · ${window.FILIAL_ATUAL?.nome || 'UNI Internet'}`, margin, pageH - 5);
+    const emitidaEm = new Date().toLocaleString('pt-BR', {
+      timeZone: 'America/Manaus', dateStyle: 'short', timeStyle: 'short',
+    });
+    doc.text(`${origem} · ${window.FILIAL_ATUAL?.nome || 'UNI Internet'} · Emitida em ${emitidaEm}`, margin, pageH - 5, {
+      maxWidth: pageW - margin * 2 - 30,
+    });
     doc.text(`Página ${pageIndex + 1} de ${pageCount}`, pageW - margin, pageH - 5, { align: 'right' });
   }
 
