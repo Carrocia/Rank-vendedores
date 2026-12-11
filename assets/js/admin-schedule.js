@@ -368,7 +368,7 @@
     }, { work: 0, off: 0, vacation: 0, review: 0 });
   }
 
-  function drawPdf(doc, person, index, total, period) {
+  function drawPdf(doc, person, period) {
     const pageW = doc.internal.pageSize.getWidth();
     const pageH = doc.internal.pageSize.getHeight();
     const margin = 14;
@@ -379,14 +379,14 @@
     doc.setTextColor(18, 39, 61); doc.setFont('helvetica', 'bold'); doc.setFontSize(8);
     doc.text('UNI INTERNET  /  DEPARTAMENTO PESSOAL', margin, 12);
     doc.setTextColor(105, 119, 138); doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
-    doc.text('ESCALA MENSAL - ' + monthName.toLocaleUpperCase('pt-BR') + ' ' + period.year, margin, 18);
+    doc.text('ESCALA INDIVIDUAL · ' + monthName.toLocaleUpperCase('pt-BR') + ' ' + period.year, margin, 18);
     doc.setTextColor(18, 39, 61); doc.setFont('helvetica', 'bold'); doc.setFontSize(19);
     const nameMaxW = pageW - margin * 2 - 18;
     while (doc.getTextWidth(person.name || 'Colaborador') > nameMaxW && doc.getFontSize() > 12) doc.setFontSize(doc.getFontSize() - 1);
     doc.text(person.name || 'Colaborador', margin, 32);
     doc.setTextColor(107, 118, 133); doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
-    if (person.situation) doc.text('Situação da escala: ' + person.situation, margin, 38);
-    doc.text(`${index + 1} de ${total} colaboradores`, pageW - margin, 12, { align: 'right' });
+    doc.text(`Situação da escala: ${person.situation || 'Não informada'}`, margin, 38);
+    doc.text('ESCALA DO COLABORADOR', pageW - margin, 12, { align: 'right' });
 
     const metricY = 46, metricH = 20, gap = 4;
     const metrics = [
@@ -405,17 +405,17 @@
     doc.setTextColor(18, 39, 61); doc.setFont('helvetica', 'bold'); doc.setFontSize(10);
     doc.text('Calendário de trabalho', margin, 77);
     doc.setTextColor(105, 119, 138); doc.setFont('helvetica', 'normal'); doc.setFontSize(7);
-    doc.text('Marcações organizadas por dia. Revise qualquer item sinalizado antes de publicar a escala.', margin, 82);
+    doc.text('Confira seus dias de trabalho, folgas, feriados e férias.', margin, 82);
 
     const gridY = 89, gridW = pageW - margin * 2, dayW = gridW / 7, weekdayH = 7;
     const monthStart = new Date(period.year, period.month, 1).getDay();
     const mondayOffset = (monthStart + 6) % 7;
     const weekCount = Math.ceil((mondayOffset + period.daysInMonth) / 7);
-    const rowH = Math.min(23, 139 / weekCount);
+    const rowH = Math.min(26, 150 / weekCount);
     WEEKDAYS.forEach((day, i) => {
       const x = margin + i * dayW;
       doc.setFillColor(234, 241, 248); doc.setDrawColor(218, 226, 236); doc.rect(x, gridY, dayW, weekdayH, 'FD');
-      doc.setTextColor(76, 94, 116); doc.setFont('helvetica', 'bold'); doc.setFontSize(6.5); doc.text(day, x + dayW / 2, gridY + 4.7, { align: 'center' });
+      doc.setTextColor(76, 94, 116); doc.setFont('helvetica', 'bold'); doc.setFontSize(7); doc.text(day, x + dayW / 2, gridY + 4.7, { align: 'center' });
     });
     const monthDays = Array.from({ length: period.daysInMonth }, (_, i) => i + 1);
     const statusColors = {
@@ -437,12 +437,12 @@
       const state = person.days[day - 1] || '';
       const colors = statusColors[state] || statusColors[''];
       doc.setFillColor(...(column >= 5 ? [247, 249, 252] : [255, 255, 255])); doc.setDrawColor(218, 226, 236); doc.rect(x, y, dayW, rowH, 'FD');
-      doc.setTextColor(24, 43, 63); doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.text(String(day).padStart(2, '0'), x + 3, y + 5.5);
+      doc.setTextColor(24, 43, 63); doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.text(String(day).padStart(2, '0'), x + 3, y + 6);
       const label = STATE_SHORT[state] || STATE_SHORT[''];
-      const chipW = dayW - 5, chipH = 8, chipY = y + 8;
+      const chipW = dayW - 5, chipH = 9, chipY = y + 9;
       doc.setFillColor(...colors.fill); doc.setDrawColor(...colors.edge); doc.roundedRect(x + 2.5, chipY, chipW, chipH, 1.3, 1.3, 'FD');
-      doc.setTextColor(...colors.text); doc.setFont('helvetica', 'bold'); doc.setFontSize(state === 'FA' ? 4.8 : 5.6);
-      doc.text(label, x + dayW / 2, chipY + 5.2, { align: 'center', maxWidth: chipW - 1 });
+      doc.setTextColor(...colors.text); doc.setFont('helvetica', 'bold'); doc.setFontSize(state === 'FA' ? 5.2 : 6.2);
+      doc.text(label, x + dayW / 2, chipY + 5.9, { align: 'center', maxWidth: chipW - 1 });
       if (state === 'R') {
         doc.setFont('helvetica', 'normal'); doc.setFontSize(5); doc.setTextColor(105, 119, 138);
         doc.text('Conferir', x + dayW / 2, y + rowH - 2.5, { align: 'center' });
@@ -451,12 +451,22 @@
 
     const legendY = gridY + weekdayH + weekCount * rowH + 7;
     doc.setTextColor(18, 39, 61); doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.text('Legenda', margin, legendY);
-    const legendItems = [
-      ['T', 'Trabalho', statusColors.T], ['F', 'Folga', statusColors.F],
-      ['FO', 'Feriado', statusColors.FO], ['FA', 'Férias (FA)', statusColors.FA], ['R', 'Rever horário ou regra', statusColors.R],
-      ['S', 'Sugestão', statusColors.S], ['P', 'A planejar', statusColors.P], ['-', 'Fora da vigência', statusColors['-']],
-      ['', 'Fim de semana', { text: [90, 103, 119], fill: [247, 249, 252], edge: [218, 226, 236] }],
-    ];
+    const stateLabels = { T: 'Trabalho', V: 'Trabalho', F: 'Folga', FO: 'Feriado', FA: 'Férias', R: 'Rever horário', S: 'Sugestão', P: 'A planejar', '-': 'Fora da vigência', '': 'Sem marcação' };
+    const stateOrder = ['T', 'V', 'F', 'FO', 'FA', 'R', 'S', 'P', '-', ''];
+    const presentStates = new Set(person.days);
+    const seenLegendCodes = new Set();
+    const legendItems = stateOrder
+      .filter(state => presentStates.has(state))
+      .map(state => {
+        const code = state === 'V' ? 'T' : state;
+        if (seenLegendCodes.has(code)) return null;
+        seenLegendCodes.add(code);
+        return [code, stateLabels[state], statusColors[state] || statusColors['']];
+      })
+      .filter(Boolean);
+    if (Array.from({ length: period.daysInMonth }, (_, i) => new Date(period.year, period.month, i + 1).getDay()).some(day => day === 0 || day === 6)) {
+      legendItems.push(['', 'Fim de semana', { text: [90, 103, 119], fill: [247, 249, 252], edge: [218, 226, 236] }]);
+    }
     let legendX = margin, legendLineY = legendY + 6;
     legendItems.forEach(([code, label, colors]) => {
       const itemW = doc.getTextWidth(label) + 15;
@@ -468,8 +478,8 @@
     });
     doc.setDrawColor(224, 230, 237); doc.line(margin, pageH - 13, pageW - margin, pageH - 13);
     doc.setTextColor(117, 128, 140); doc.setFont('helvetica', 'normal'); doc.setFontSize(6.5);
-    doc.text('Escala reorganizada a partir do arquivo enviado.', margin, pageH - 8);
-    doc.text(`Página ${index + 1} de ${total}`, pageW - margin, pageH - 8, { align: 'right' });
+    const emitidaEm = new Date().toLocaleString('pt-BR', { timeZone: 'America/Manaus', dateStyle: 'short', timeStyle: 'short' });
+    doc.text(`Escala organizada pela equipe da filial · Emitida em ${emitidaEm}`, margin, pageH - 8, { maxWidth: pageW - margin * 2 });
   }
 
   function drawMonthlyOverviewPage(doc, monthSchedule, pagePeople, pageIndex, pageCount) {
@@ -634,10 +644,35 @@
     if (kind !== 'general') {
       schedule.people.forEach((person, index) => {
         if (kind === 'complete' || index) doc.addPage('a4', 'portrait');
-        drawPdf(doc, person, index, schedule.people.length, schedule.period);
+        drawPdf(doc, person, schedule.period);
       });
     }
     return doc;
+  }
+
+  async function buildIndividualZip(monthSlug) {
+    if ((!window.jspdf?.jsPDF || typeof JSZip === 'undefined') && typeof carregarLibsAdmin === 'function') await carregarLibsAdmin();
+    if (!window.jspdf?.jsPDF) throw new Error('O gerador de PDF ainda não está disponível. Tente novamente.');
+    if (typeof JSZip === 'undefined') throw new Error('O compactador de arquivos ainda não está disponível. Tente novamente.');
+    const zip = new JSZip();
+    schedule.people.forEach((person, index) => {
+      const individualDoc = new window.jspdf.jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+      drawPdf(individualDoc, person, schedule.period);
+      const safeName = normalize(person.name || 'Colaborador')
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'Colaborador';
+      const prefix = String(index + 1).padStart(2, '0');
+      const fileName = `${prefix}_${safeName}_Escala_${monthSlug}_${schedule.period.year}.pdf`;
+      zip.file(fileName, individualDoc.output('blob'));
+    });
+    return zip.generateAsync({ type: 'blob' });
+  }
+
+  function downloadBlob(blob, fileName) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url; link.download = fileName; link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   async function exportPdf(kind = 'individual', previewOnly = false) {
@@ -651,10 +686,16 @@
     const activeButton = kind === 'general' ? generalExportButton : exportButton;
     const originalText = activeButton.textContent;
     activeButton.textContent = 'Preparando PDF…';
-    setStatus(kind === 'general' ? 'Montando a visão geral da equipe…' : 'Montando as páginas individuais…');
+    setStatus(kind === 'general' ? 'Montando a visão geral da equipe…' : kind === 'individual' && !previewOnly ? 'Separando um PDF para cada colaborador…' : 'Montando as páginas individuais…');
     try {
-      const doc = await buildPdf(kind);
       const monthSlug = MONTHS[schedule.period.month].normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      if (kind === 'individual' && !previewOnly) {
+        const zipBlob = await buildIndividualZip(monthSlug);
+        downloadBlob(zipBlob, `Escalas_Individuais_${monthSlug}_${schedule.period.year}.zip`);
+        setStatus(`ZIP gerado com ${schedule.people.length} PDFs, um arquivo por colaborador.`, 'success');
+        return;
+      }
+      const doc = await buildPdf(kind);
       if (previewOnly) {
         if (previewUrl) URL.revokeObjectURL(previewUrl);
         previewUrl = URL.createObjectURL(doc.output('blob'));
@@ -664,9 +705,6 @@
       } else if (kind === 'general' || kind === 'complete') {
         doc.save(`Escala_${kind === 'complete' ? 'completa' : 'geral'}_${monthSlug}_${schedule.period.year}.pdf`);
         setStatus(`PDF geral gerado com todos os ${schedule.period.daysInMonth} dias e ${schedule.people.length} colaboradores.`, 'success');
-      } else {
-        doc.save(`Escala_individual_${monthSlug}_${schedule.period.year}.pdf`);
-        setStatus(`PDF individual gerado com ${schedule.people.length} ${schedule.people.length === 1 ? 'página' : 'páginas'}, uma para cada colaborador.`, 'success');
       }
     } catch (error) {
       console.error('[exportarEscalaImpressao]', error);
