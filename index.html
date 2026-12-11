@@ -31,7 +31,7 @@
 <!-- Bibliotecas de exportação (Excel, PDF e imagem): carregadas sob demanda quando o painel ADM abre — ver carregarLibsAdmin() -->
 <link rel="stylesheet" href="assets/css/site.css?v=20261130-plan-mix-v1">
 
-  <link rel="stylesheet" id="adm-styles" href="assets/css/admin.css?v=20261210-printable-schedule-v7">
+  <link rel="stylesheet" id="adm-styles" href="assets/css/admin.css?v=20261211-printable-schedule-v8">
 <link rel="stylesheet" href="assets/css/modern-redesign.css?v=20261208-product-system-v1">
 
 <!-- ═══════════════════════════════════════════════════════════════
@@ -366,7 +366,7 @@
   <script src="assets/js/admin-reports.js?v=20261108-split-v2"></script>
   <script src="assets/js/admin-sales.js?v=20261201-meta-m1-table-v1"></script>
   <script src="assets/js/admin-analytics.js?v=20261208-priority-copy-v2"></script>
-  <script defer src="assets/js/admin-schedule.js?v=20261210-printable-schedule-v7"></script>
+  <script defer src="assets/js/admin-schedule.js?v=20261211-printable-schedule-v8"></script>
   <script src="assets/js/admin-operations.js?v=20261108-pending-counts-v1"></script>
   <script src="assets/js/admin-opa.js?v=20261208-priority-copy-v1"></script>
   <script src="assets/js/admin-celebrations.js?v=20261108-month-picker-v1"></script>
@@ -1402,8 +1402,8 @@
             <p class="adm-schedule-status" id="adm-schedule-status" role="status" aria-live="polite">Selecione um PDF, crie uma escala do zero ou abra um rascunho salvo.</p>
             <div class="adm-schedule-preview" id="adm-schedule-preview" hidden>
               <div class="adm-schedule-preview-head"><div><strong id="adm-schedule-period">Escala reconhecida</strong><span id="adm-schedule-count"></span></div><div class="adm-schedule-head-actions"><button type="button" class="adm-btn adm-btn-primary adm-btn-small" id="adm-schedule-save">Salvar rascunho</button><button type="button" class="adm-btn adm-btn-secondary adm-btn-small" id="adm-schedule-clear">Nova escala</button></div></div>
-              <p class="adm-schedule-review-note">Escolha uma marcação e clique nos dias. Arraste sobre várias células para preencher mais rápido. O rascunho fica compartilhado com os administradores da filial.</p>
-              <div class="adm-schedule-editor-tools"><div class="adm-schedule-brush" role="group" aria-label="Marcação para aplicar"><button type="button" data-brush="T" aria-pressed="true">T · Trabalho</button><button type="button" data-brush="F" aria-pressed="false">F · Folga</button><button type="button" data-brush="FA" aria-pressed="false">F.A · Férias</button><button type="button" data-brush="" aria-pressed="false">Limpar</button></div><div class="adm-schedule-edit-actions"><label class="adm-schedule-week-field">Semana <select id="adm-schedule-week"></select></label><button type="button" class="adm-btn adm-btn-secondary adm-btn-small" id="adm-schedule-copy-week">Copiar semana</button><button type="button" class="adm-btn adm-btn-secondary adm-btn-small" id="adm-schedule-paste-week" disabled>Aplicar na semana selecionada</button><button type="button" class="adm-btn adm-btn-secondary adm-btn-small" id="adm-schedule-undo" disabled>Desfazer</button><button type="button" class="adm-btn adm-btn-secondary adm-btn-small" id="adm-schedule-redo" disabled>Refazer</button><button type="button" class="adm-btn adm-btn-secondary adm-btn-small" id="adm-schedule-add-person">Adicionar colaborador</button></div></div>
+              <p class="adm-schedule-review-note">Escolha uma marcação e clique nos dias. Arraste sobre várias células para preencher mais rápido. Legenda: T = trabalho · F = folga · FO = feriado · FA = férias. O rascunho pode ser aberto pelos administradores da filial.</p>
+              <div class="adm-schedule-editor-tools"><div class="adm-schedule-brush" role="group" aria-label="Marcação para aplicar"><button type="button" data-brush="T" aria-pressed="true">T · Trabalho</button><button type="button" data-brush="F" aria-pressed="false">F · Folga</button><button type="button" data-brush="FO" aria-pressed="false">FO · Feriado</button><button type="button" data-brush="FA" aria-pressed="false">FA · Férias</button><button type="button" data-brush="" aria-pressed="false">Limpar</button></div><div class="adm-schedule-edit-actions"><label class="adm-schedule-week-field">Semana <select id="adm-schedule-week"></select></label><button type="button" class="adm-btn adm-btn-secondary adm-btn-small" id="adm-schedule-copy-week">Copiar semana</button><button type="button" class="adm-btn adm-btn-secondary adm-btn-small" id="adm-schedule-paste-week" disabled>Aplicar na semana selecionada</button><button type="button" class="adm-btn adm-btn-secondary adm-btn-small" id="adm-schedule-undo" disabled>Desfazer</button><button type="button" class="adm-btn adm-btn-secondary adm-btn-small" id="adm-schedule-redo" disabled>Refazer</button><button type="button" class="adm-btn adm-btn-secondary adm-btn-small" id="adm-schedule-add-person">Adicionar colaborador</button></div></div>
               <div class="adm-schedule-people" id="adm-schedule-people"></div>
             </div>
             <dialog class="adm-schedule-print-dialog" id="adm-schedule-print-dialog"><div class="adm-schedule-print-head"><strong>Prévia de impressão</strong><button type="button" class="adm-btn adm-btn-secondary adm-btn-small" id="adm-schedule-print-close">Fechar</button></div><iframe id="adm-schedule-print-frame" title="Prévia do PDF da escala"></iframe></dialog>

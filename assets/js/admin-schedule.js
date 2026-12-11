@@ -16,8 +16,8 @@
 
   const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   const WEEKDAYS = ['SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB', 'DOM'];
-  const STATE_LABELS = { T: 'Trabalho', V: 'Trabalho validado', F: 'Folga', FA: 'Férias', R: 'Rever horário', S: 'Sugestão', P: 'A planejar', '-': 'Fora da vigência', '': 'Sem marcação' };
-  const STATE_SHORT = { T: 'T', V: 'T', F: 'F', FA: 'F.A', R: 'Rever', S: 'Sugestão', P: 'Planejar', '-': '', '': '' };
+  const STATE_LABELS = { T: 'Trabalho', V: 'Trabalho validado', F: 'Folga', FO: 'Feriado', FA: 'Férias', R: 'Rever horário', S: 'Sugestão', P: 'A planejar', '-': 'Fora da vigência', '': 'Sem marcação' };
+  const STATE_SHORT = { T: 'T', V: 'T', F: 'F', FO: 'FO', FA: 'FA', R: 'Rever', S: 'Sugestão', P: 'Planejar', '-': '', '': '' };
   const MONTH_RE = new RegExp(`\\b(${MONTHS.join('|')})\\s+de\\s+(20\\d{2})\\b`, 'i');
   let schedule = null;
   let pdfJsPromise = null;
@@ -72,6 +72,7 @@
 
   function markerForText(item, color) {
     const text = normalize(item.str).replace(/\s/g, '').toLocaleUpperCase('pt-BR');
+    if (['FO', 'FERIADO'].includes(text)) return 'FO';
     if (['F.A', 'F.A.', 'FA', 'FÉRIAS', 'FERIAS'].includes(text)) return 'FA';
     if (text === 'T!' || text === 'T⚠') return 'R';
     if (text === 'F') return 'F';
@@ -421,6 +422,7 @@
       T: { text: [37, 120, 184], fill: [233, 244, 255], edge: [177, 211, 244] },
       V: { text: [28, 127, 91], fill: [230, 248, 240], edge: [176, 226, 204] },
       F: { text: [150, 103, 13], fill: [255, 247, 224], edge: [241, 215, 151] },
+      FO: { text: [169, 76, 35], fill: [255, 235, 222], edge: [239, 186, 155] },
       FA: { text: [103, 78, 174], fill: [244, 239, 255], edge: [209, 195, 242] },
       R: { text: [171, 68, 53], fill: [255, 239, 235], edge: [244, 192, 183] },
       S: { text: [103, 78, 174], fill: [244, 239, 255], edge: [209, 195, 242] },
@@ -451,7 +453,7 @@
     doc.setTextColor(18, 39, 61); doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.text('Legenda', margin, legendY);
     const legendItems = [
       ['T', 'Trabalho', statusColors.T], ['F', 'Folga', statusColors.F],
-      ['FA', 'F.A - Férias', statusColors.FA], ['R', 'Rever horário ou regra', statusColors.R],
+      ['FO', 'Feriado', statusColors.FO], ['FA', 'Férias (FA)', statusColors.FA], ['R', 'Rever horário ou regra', statusColors.R],
       ['S', 'Sugestão', statusColors.S], ['P', 'A planejar', statusColors.P], ['-', 'Fora da vigência', statusColors['-']],
       ['', 'Fim de semana', { text: [90, 103, 119], fill: [247, 249, 252], edge: [218, 226, 236] }],
     ];
@@ -486,6 +488,7 @@
       T: { text: [37, 120, 184], fill: [233, 244, 255], edge: [177, 211, 244] },
       V: { text: [28, 127, 91], fill: [230, 248, 240], edge: [176, 226, 204] },
       F: { text: [132, 87, 10], fill: [255, 237, 186], edge: [232, 190, 96] },
+      FO: { text: [169, 76, 35], fill: [255, 235, 222], edge: [239, 186, 155] },
       FA: { text: [103, 78, 174], fill: [244, 239, 255], edge: [209, 195, 242] },
       R: { text: [171, 68, 53], fill: [255, 239, 235], edge: [244, 192, 183] },
       S: { text: [103, 78, 174], fill: [244, 239, 255], edge: [209, 195, 242] },
@@ -578,9 +581,10 @@
     doc.text('LEGENDA', margin, legendTop);
     const presentStates = new Set(pagePeople.flatMap(person => person.days));
     const legendItems = [
-      ['T', 'Trabalho'], ['F', 'Folga'], ['FA', 'Férias'], ['R', 'Rever horário'],
-      ['S', 'Sugestão'], ['P', 'A planejar'], ['-', 'Fora da vigência'], ['', 'Sem marcação'],
-    ].filter(([code]) => code ? presentStates.has(code) : presentStates.has(''));
+      ['T', 'Trabalho'], ['F', 'Folga'], ['FO', 'Feriado'], ['FA', 'Férias'],
+      ...[['R', 'Rever horário'], ['S', 'Sugestão'], ['P', 'A planejar'], ['-', 'Fora da vigência'], ['', 'Sem marcação']]
+        .filter(([code]) => code ? presentStates.has(code) : presentStates.has('')),
+    ];
     if (Array.from({ length: period.daysInMonth }, (_, i) => new Date(period.year, period.month, i + 1).getDay()).some(day => day === 0 || day === 6)) {
       legendItems.push(['weekend', 'Fim de semana']);
     }
@@ -595,7 +599,7 @@
       doc.setFillColor(...swatch.fill); doc.setDrawColor(...swatch.edge); doc.roundedRect(legendX, legendY - 3.7, 6, 5.5, 1, 1, 'FD');
       if (code && code !== 'weekend') {
         doc.setTextColor(...swatch.text); doc.setFont('helvetica', 'bold'); doc.setFontSize(5.8);
-        doc.text(code === 'FA' ? 'F.A' : code, legendX + 3, legendY, { align: 'center' });
+        doc.text(code, legendX + 3, legendY, { align: 'center' });
       }
       doc.setTextColor(74, 91, 109); doc.setFont('helvetica', 'normal'); doc.setFontSize(6.3); doc.text(label, legendX + 8, legendY);
       legendX += itemW;
