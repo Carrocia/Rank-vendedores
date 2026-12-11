@@ -1,4 +1,4 @@
--- Rascunhos compartilhados de escalas por filial e mês.
+-- Escalas mensais compartilhadas por filial, com status de rascunho ou conferida (definitiva).
 -- Execute após supabase/regional-access.sql.
 
 begin;
@@ -27,6 +27,9 @@ create table if not exists public.escalas_mensais (
 
 create index if not exists escalas_mensais_filial_periodo_idx
   on public.escalas_mensais (filial_id, ano desc, mes desc);
+
+comment on table public.escalas_mensais is 'Arquivo mensal de escalas da filial. situacao=rascunho indica edição; situacao=conferida indica escala definitiva e disponível para relatórios.';
+comment on column public.escalas_mensais.dados is 'JSON da escala, com período, origem e pessoas. Cada pessoa pode conter vendedor_id para vincular a jornada ao perfil de vendas.';
 
 alter table public.escalas_mensais enable row level security;
 grant select, insert, update, delete on table public.escalas_mensais to authenticated;

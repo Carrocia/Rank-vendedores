@@ -51,6 +51,8 @@
 .adm-schedule-review-note { margin:10px 0 14px; line-height:1.5; }
 .adm-schedule-setup { display:flex; align-items:end; flex-wrap:wrap; gap:10px; margin-bottom:12px; }
 .adm-schedule-month-field { display:grid; gap:5px; min-width:190px; }
+.adm-schedule-month-field select { padding:9px 10px; border:1px solid var(--border); border-radius:8px; background:var(--adm-input-bg,var(--surface)); color:var(--text); font:inherit; font-size:.8rem; }
+.adm-schedule-archive-field { min-width:235px; }
 .adm-schedule-month-field label { color:var(--text-muted); font-size:.68rem; font-weight:800; letter-spacing:.04em; text-transform:uppercase; }
 .adm-schedule-month-field input { padding:9px 10px; border:1px solid var(--border); border-radius:8px; background:var(--adm-input-bg,var(--surface)); color:var(--text); font:inherit; font-size:.8rem; }
 .adm-schedule-head-actions,.adm-schedule-edit-actions,.adm-schedule-editor-tools { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
@@ -74,6 +76,8 @@
 .adm-schedule-name-cell input { width:100%; min-width:0; padding:6px 7px; border:1px solid transparent; border-radius:6px; background:transparent; color:var(--text); font:inherit; font-size:.76rem; font-weight:700; }
 .adm-schedule-name-cell input:focus { border-color:var(--accent); outline:none; background:var(--adm-input-bg,var(--surface)); }
 .adm-schedule-name-cell small { display:block; padding:2px 7px 0; color:var(--text-muted); font-size:.61rem; font-weight:500; }
+.adm-schedule-vendor-link { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:5px; padding:3px 7px 0; color:var(--text-muted); font-size:.6rem; }
+.adm-schedule-vendor-link select { min-width:0; width:100%; padding:3px 5px; border:1px solid var(--border); border-radius:5px; background:var(--adm-input-bg,var(--surface)); color:var(--text); font:inherit; }
 .adm-schedule-remove-person { flex:0 0 25px; width:25px; height:25px; border:1px solid var(--border); border-radius:7px; background:transparent; color:var(--text-muted); font-size:1rem; cursor:pointer; }
 .adm-schedule-remove-person:hover { border-color:var(--danger,#ef7070); color:var(--danger,#ef7070); }
 .adm-schedule-board td.is-weekend,.adm-schedule-board th.is-weekend { background:color-mix(in srgb,var(--surface) 80%,var(--text) 6%); }

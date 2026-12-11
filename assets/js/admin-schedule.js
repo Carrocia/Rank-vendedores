@@ -10,7 +10,9 @@
   const exportButton = $('adm-schedule-export');
   const generalExportButton = $('adm-schedule-export-general');
   const saveButton = $('adm-schedule-save');
+  const finalizeButton = $('adm-schedule-finalize');
   const monthInput = $('adm-schedule-month');
+  const archiveSelect = $('adm-schedule-archive');
   const printButton = $('adm-schedule-preview-print');
   if (!input || !area || !preview || !people || !status || !exportButton || !generalExportButton) return;
 
@@ -20,6 +22,7 @@
   const STATE_SHORT = { T: 'T', V: 'T', F: 'F', FO: 'FO', FA: 'FA', R: 'Rever', S: 'Sugestão', P: 'Planejar', '-': '', '': '' };
   const MONTH_RE = new RegExp(`\\b(${MONTHS.join('|')})\\s+de\\s+(20\\d{2})\\b`, 'i');
   let schedule = null;
+  let scheduleVendedores = [];
   let pdfJsPromise = null;
   let brush = 'T', painting = false, undoStack = [], redoStack = [], previewUrl = '';
   let copiedWeek = null;
@@ -283,8 +286,39 @@
 
   function updateDraftLabel() {
     if (!schedule) return;
-    const label = schedule.id && !schedule.isDirty ? 'salvo' : 'com alterações não salvas';
-    $('adm-schedule-count').textContent = `${schedule.people.length} ${schedule.people.length === 1 ? 'colaborador' : 'colaboradores'} · rascunho ${label}`;
+    const tipo = schedule.situacao === 'conferida' ? 'escala definitiva' : 'rascunho';
+    const label = schedule.id && !schedule.isDirty ? 'salva' : 'com alterações não salvas';
+    const vinculados = schedule.people.filter(person => person.vendedor_id != null).length;
+    $('adm-schedule-count').textContent = `${schedule.people.length} ${schedule.people.length === 1 ? 'colaborador' : 'colaboradores'} · ${vinculados} com vendedor vinculado · ${tipo} ${label}`;
+    if (saveButton) saveButton.textContent = schedule.situacao === 'conferida' ? 'Salvar alterações' : 'Salvar rascunho';
+    if (finalizeButton) {
+      finalizeButton.textContent = schedule.situacao === 'conferida' ? 'Confirmar alterações' : 'Tornar escala definitiva';
+      finalizeButton.disabled = !schedule.people.length || (schedule.situacao === 'conferida' && !schedule.isDirty);
+    }
+  }
+
+  function prepararVinculosDeVendedores(vendedores = []) {
+    scheduleVendedores = Array.isArray(vendedores) ? vendedores : [];
+    const porNome = new Map();
+    scheduleVendedores.forEach(vendedor => {
+      const chave = normalizeForMatch(vendedor.nome || '');
+      if (!chave) return;
+      const lista = porNome.get(chave) || [];
+      lista.push(vendedor);
+      porNome.set(chave, lista);
+    });
+    schedule?.people?.forEach(person => {
+      const idExiste = person.vendedor_id != null && scheduleVendedores.some(v => String(v.id) === String(person.vendedor_id));
+      if (idExiste) return;
+      const matches = porNome.get(normalizeForMatch(person.name || '')) || [];
+      if (matches.length === 1) person.vendedor_id = Number(matches[0].id);
+    });
+  }
+
+  async function carregarVendedoresParaVinculo() {
+    if (typeof loadVendedores !== 'function') { scheduleVendedores = []; return; }
+    try { prepararVinculosDeVendedores(await loadVendedores()); }
+    catch (error) { console.warn('[escala] não foi possível carregar vendedores para vínculo:', error); scheduleVendedores = []; }
   }
 
   function renderPreview() {
@@ -320,6 +354,21 @@
       const nameField = document.createElement('input'); nameField.value = person.name || ''; nameField.dataset.person = String(personIndex); nameField.dataset.field = 'name'; nameField.setAttribute('aria-label', `Nome do colaborador ${personIndex + 1}`); nameField.autocomplete = 'off';
       const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'adm-schedule-remove-person'; remove.dataset.removePerson = String(personIndex); remove.setAttribute('aria-label', `Remover ${person.name || 'colaborador'}`); remove.textContent = '×';
       line.append(nameField, remove); nameCell.appendChild(line);
+      const linkLabel = document.createElement('label'); linkLabel.className = 'adm-schedule-vendor-link';
+      const linkCaption = document.createElement('span'); linkCaption.textContent = 'Vincular ao vendedor';
+      const linkSelect = document.createElement('select'); linkSelect.dataset.person = String(personIndex); linkSelect.dataset.field = 'vendedor_id';
+      linkSelect.setAttribute('aria-label', `Vendedor correspondente a ${person.name || `colaborador ${personIndex + 1}`}`);
+      const emptyOption = document.createElement('option'); emptyOption.value = ''; emptyOption.textContent = 'Sem vínculo'; linkSelect.appendChild(emptyOption);
+      scheduleVendedores.forEach(vendedor => {
+        const option = document.createElement('option'); option.value = String(vendedor.id);
+        option.textContent = `${vendedor.nome || 'Vendedor'}${vendedor.tipo ? ` · ${vendedor.tipo}` : ''}`;
+        linkSelect.appendChild(option);
+      });
+      if (person.vendedor_id != null && !scheduleVendedores.some(vendedor => String(vendedor.id) === String(person.vendedor_id))) {
+        const option = document.createElement('option'); option.value = String(person.vendedor_id); option.textContent = 'Vínculo anterior'; linkSelect.appendChild(option);
+      }
+      linkSelect.value = person.vendedor_id == null ? '' : String(person.vendedor_id);
+      linkLabel.append(linkCaption, linkSelect); nameCell.appendChild(linkLabel);
       if (person.hours || person.situation) { const details = document.createElement('small'); details.textContent = [person.hours, person.situation].filter(Boolean).join(' · '); nameCell.appendChild(details); }
       row.appendChild(nameCell);
       for (let dayIndex = 0; dayIndex < schedule.period.daysInMonth; dayIndex++) {
@@ -339,6 +388,7 @@
     generalExportButton.disabled = !schedule.people.length;
     if (printButton) printButton.disabled = !schedule.people.length;
     if (saveButton) saveButton.disabled = !schedule.people.length;
+    if (finalizeButton) finalizeButton.disabled = !schedule.people.length || (schedule.situacao === 'conferida' && !schedule.isDirty);
     $('adm-schedule-undo').disabled = !undoStack.length; $('adm-schedule-redo').disabled = !redoStack.length;
   }
 
@@ -717,7 +767,7 @@
     }
   }
 
-  async function persistDraft() {
+  async function persistDraft(situacao = schedule?.situacao || 'rascunho', { skipOverwriteConfirm = false } = {}) {
     if (!schedule) return;
     const db = window._supabase, filialId = Number(window.FILIAL_ATUAL_ID);
     if (!db || !Number.isInteger(filialId) || filialId <= 0) throw new Error('Não consegui identificar a filial ativa para salvar a escala.');
@@ -727,26 +777,76 @@
     if (!schedule.id) {
       const { data: existing, error: lookupError } = await db.from('escalas_mensais').select('id').eq('filial_id', filialId).eq('ano', schedule.period.year).eq('mes', schedule.period.month + 1).maybeSingle();
       if (lookupError) throw new Error(lookupError.message?.includes('escalas_mensais') ? 'A tabela de escalas ainda não foi criada no Supabase. Aplique supabase/escalas-mensais.sql.' : `Não foi possível conferir se já existe um rascunho: ${lookupError.message}`);
-      if (existing && !confirm('Já existe uma escala salva para este mês. Deseja substituir esse rascunho?')) return false;
+      if (existing && !skipOverwriteConfirm && !confirm('Já existe uma escala salva para este mês. Deseja atualizar a versão existente?')) return false;
       if (existing) schedule.id = existing.id;
     }
-    const row = { filial_id: filialId, ano: schedule.period.year, mes: schedule.period.month + 1, dados: { versao: 1, arquivo_origem: schedule.filename || '', period: schedule.period, people: schedule.people }, situacao: 'rascunho', atualizado_por: userId, atualizado_em: new Date().toISOString() };
+    const row = { filial_id: filialId, ano: schedule.period.year, mes: schedule.period.month + 1, dados: { versao: 1, arquivo_origem: schedule.filename || '', period: schedule.period, people: schedule.people }, situacao, atualizado_por: userId, atualizado_em: new Date().toISOString() };
     const { data, error } = await db.from('escalas_mensais').upsert(row, { onConflict: 'filial_id,ano,mes' }).select('id').single();
-    if (error) throw new Error(error.message?.includes('escalas_mensais') ? 'A tabela de escalas ainda não foi criada no Supabase. Aplique supabase/escalas-mensais.sql.' : `Falha ao salvar o rascunho: ${error.message}`);
-    schedule.id = data.id; schedule.isDirty = false; renderPreview(); return true;
+    if (error) throw new Error(error.message?.includes('escalas_mensais') ? 'A tabela de escalas ainda não foi criada no Supabase. Aplique supabase/escalas-mensais.sql.' : `Falha ao salvar a escala: ${error.message}`);
+    schedule.id = data.id; schedule.situacao = situacao; schedule.isDirty = false; renderPreview();
+    window.invalidarCacheEscalaDefinitivaAnalitica?.();
+    return true;
+  }
+
+  async function atualizarHistoricoEscalas() {
+    const db = window._supabase, filialId = Number(window.FILIAL_ATUAL_ID);
+    if (!db || !Number.isInteger(filialId) || filialId <= 0) throw new Error('Não consegui identificar a filial ativa para carregar o histórico.');
+    const { data, error } = await db.from('escalas_mensais').select('ano,mes,situacao,atualizado_em').eq('filial_id', filialId).order('ano', { ascending: false }).order('mes', { ascending: false });
+    if (error) throw new Error(error.message?.includes('escalas_mensais') ? 'A tabela de escalas ainda não foi criada no Supabase. Aplique supabase/escalas-mensais.sql.' : `Não foi possível carregar o histórico: ${error.message}`);
+    const placeholder = document.createElement('option'); placeholder.value = ''; placeholder.textContent = data?.length ? 'Selecione uma escala salva' : 'Nenhuma escala salva';
+    archiveSelect.replaceChildren(placeholder);
+    (data || []).forEach(item => {
+      const option = document.createElement('option'); option.value = `${item.ano}-${String(item.mes).padStart(2, '0')}`;
+      option.textContent = `${MONTHS[item.mes - 1]} de ${item.ano} · ${item.situacao === 'conferida' ? 'definitiva' : 'rascunho'}`;
+      archiveSelect.appendChild(option);
+    });
+    return data || [];
   }
 
   async function loadDraft() {
-    const month = monthInput?.value;
-    if (!month) throw new Error('Selecione o mês da escala.');
+    const month = archiveSelect?.value || monthInput?.value;
+    if (!month) throw new Error('Selecione um mês ou escolha uma escala no histórico.');
     const [year, monthNumber] = month.split('-').map(Number), filialId = Number(window.FILIAL_ATUAL_ID);
-    const { data, error } = await window._supabase.from('escalas_mensais').select('id,dados').eq('filial_id', filialId).eq('ano', year).eq('mes', monthNumber).maybeSingle();
-    if (error) throw new Error(error.message?.includes('escalas_mensais') ? 'A tabela de escalas ainda não foi criada no Supabase. Aplique supabase/escalas-mensais.sql.' : `Não foi possível carregar o rascunho: ${error.message}`);
-    if (!data) throw new Error('Ainda não há rascunho salvo para esse mês nesta filial.');
+    const { data, error } = await window._supabase.from('escalas_mensais').select('id,dados,situacao,atualizado_em').eq('filial_id', filialId).eq('ano', year).eq('mes', monthNumber).maybeSingle();
+    if (error) throw new Error(error.message?.includes('escalas_mensais') ? 'A tabela de escalas ainda não foi criada no Supabase. Aplique supabase/escalas-mensais.sql.' : `Não foi possível carregar a escala salva: ${error.message}`);
+    if (!data) throw new Error('Ainda não há escala salva para esse mês nesta filial.');
     const payload = data.dados || {};
-    schedule = { id: data.id, isDirty: false, filename: payload.arquivo_origem || 'Rascunho salvo', period: payload.period || { year, month: monthNumber - 1, daysInMonth: new Date(year, monthNumber, 0).getDate() }, people: (payload.people || []).map(person => ({ ...person, days: Array.from({ length: new Date(year, monthNumber, 0).getDate() }, (_, i) => person.days?.[i] || '') })) };
-    $('adm-schedule-file-name').textContent = `Rascunho salvo · ${MONTHS[monthNumber - 1]} de ${year}`;
-    undoStack = []; redoStack = []; renderPreview(); setStatus('Rascunho compartilhado carregado.', 'success');
+    schedule = { id: data.id, situacao: data.situacao || 'rascunho', isDirty: false, filename: payload.arquivo_origem || 'Escala salva', period: payload.period || { year, month: monthNumber - 1, daysInMonth: new Date(year, monthNumber, 0).getDate() }, people: (payload.people || []).map(person => ({ ...person, days: Array.from({ length: new Date(year, monthNumber, 0).getDate() }, (_, i) => person.days?.[i] || '') })) };
+    monthInput.value = `${year}-${String(monthNumber).padStart(2, '0')}`;
+    await carregarVendedoresParaVinculo();
+    $('adm-schedule-file-name').textContent = `Escala ${data.situacao === 'conferida' ? 'definitiva' : 'em rascunho'} · ${MONTHS[monthNumber - 1]} de ${year}`;
+    undoStack = []; redoStack = []; renderPreview(); setStatus(`Escala ${data.situacao === 'conferida' ? 'definitiva' : 'em rascunho'} carregada do histórico.`, 'success');
+  }
+
+  async function tornarEscalaDefinitiva() {
+    if (!schedule) return;
+    const semNome = schedule.people.filter(person => !normalize(person.name)).length;
+    if (semNome) {
+      setStatus(`Preencha o nome de ${semNome} colaborador(es) antes de confirmar a escala definitiva.`, 'error');
+      return;
+    }
+    const pendencias = schedule.people.reduce((total, person) => total + person.days.filter(state => state === 'R').length, 0);
+    if (pendencias) {
+      setStatus(`Resolva as ${pendencias} marcações de revisão (R) antes de confirmar a escala.`, 'error');
+      return;
+    }
+    const semMarcacao = schedule.people.reduce((total, person) => total + person.days.filter(state => !state).length, 0);
+    const semVinculo = schedule.people.filter(person => person.vendedor_id == null).length;
+    const alertas = [
+      semMarcacao ? `${semMarcacao} dia(s) sem marcação permanecerão sem escala.` : '',
+      semVinculo ? `${semVinculo} colaborador(es) sem vínculo com o cadastro de vendedor não terão os dias associados no relatório analítico.` : '',
+    ].filter(Boolean).join('\n');
+    const mensagem = `Confirmar a escala de ${MONTHS[schedule.period.month]} de ${schedule.period.year} como definitiva? Ela ficará arquivada para esta filial e poderá ser consultada depois. Se já existir uma escala deste mês, esta confirmação atualizará o registro salvo.${alertas ? `\n\n${alertas}` : ''}`;
+    if (!confirm(mensagem)) return;
+    if (finalizeButton) finalizeButton.disabled = true;
+    setStatus('Salvando e arquivando a escala definitiva…');
+    try {
+      if (await persistDraft('conferida', { skipOverwriteConfirm: true })) {
+        setStatus('Escala definitiva salva e arquivada para esta filial e este mês.', 'success');
+        try { await atualizarHistoricoEscalas(); } catch (error) { console.warn('[escala] histórico não atualizado após salvar:', error); }
+      } else setStatus('A escala existente foi mantida.');
+    } catch (error) { setStatus(error.message || 'Não foi possível arquivar a escala definitiva.', 'error'); }
+    finally { if (finalizeButton) finalizeButton.disabled = !schedule?.people?.length || (schedule.situacao === 'conferida' && !schedule.isDirty); }
   }
 
   async function createFromTeam() {
@@ -756,12 +856,14 @@
     const vendors = await loadVendedores();
     if (!vendors.length) throw new Error('Não há vendedores ativos nesta filial para montar a escala.');
     const daysInMonth = new Date(year, monthNumber, 0).getDate();
-    schedule = { filename: 'Criada do zero', period: { year, month: monthNumber - 1, daysInMonth }, people: vendors.map(person => ({ name: person.nome || '', hours: '', situation: '', days: Array(daysInMonth).fill('') })) };
-    undoStack = []; redoStack = []; renderPreview(); setStatus('Escala criada com os vendedores ativos da filial. Escolha as marcações e salve o rascunho.', 'success');
+    scheduleVendedores = vendors;
+    schedule = { situacao: 'rascunho', filename: 'Criada do zero', period: { year, month: monthNumber - 1, daysInMonth }, people: vendors.map(person => ({ name: person.nome || '', vendedor_id: Number(person.id), hours: '', situation: '', days: Array(daysInMonth).fill('') })) };
+    undoStack = []; redoStack = []; renderPreview(); setStatus('Escala criada com os vendedores ativos da filial. Escolha as marcações, salve como rascunho ou confirme como definitiva.', 'success');
   }
 
   function clearSchedule() {
     schedule = null;
+    scheduleVendedores = [];
     copiedWeek = null;
     undoStack = []; redoStack = [];
     input.value = '';
@@ -772,7 +874,7 @@
     generalExportButton.disabled = true;
     if (printButton) printButton.disabled = true;
     if (saveButton) saveButton.disabled = true;
-    setStatus('Selecione um PDF, crie uma escala do zero ou abra um rascunho salvo.');
+    setStatus('Selecione um PDF, crie uma escala do zero ou abra uma escala salva no histórico da filial.');
   }
 
   input.addEventListener('change', async () => {
@@ -783,6 +885,7 @@
       setStatus('Escolha um arquivo PDF com até 35 MB.', 'error');
       return;
     }
+    if (archiveSelect) archiveSelect.value = '';
     schedule = null;
     preview.hidden = true;
     exportButton.disabled = true;
@@ -793,6 +896,7 @@
     setStatus('Lendo o calendário e identificando colaboradores…');
     try {
       schedule = await readSchedule(file);
+      await carregarVendedoresParaVinculo();
       monthInput.value = `${schedule.period.year}-${String(schedule.period.month + 1).padStart(2, '0')}`;
       undoStack = []; redoStack = [];
       renderPreview();
@@ -835,8 +939,24 @@
   people.addEventListener('input', event => {
     const field = event.target.closest('[data-person][data-field]');
     if (!field || !schedule) return;
+    const personIndex = Number(field.dataset.person), person = schedule.people[personIndex];
+    if (!person) return;
+    person[field.dataset.field] = field.value;
+    if (field.dataset.field === 'name') {
+      const matches = scheduleVendedores.filter(vendedor => normalizeForMatch(vendedor.nome || '') === normalizeForMatch(field.value));
+      person.vendedor_id = matches.length === 1 ? Number(matches[0].id) : null;
+      const linkSelect = people.querySelector(`select[data-person="${personIndex}"][data-field="vendedor_id"]`);
+      if (linkSelect) linkSelect.value = person.vendedor_id == null ? '' : String(person.vendedor_id);
+    }
+    schedule.isDirty = true; updateDraftLabel();
+  });
+  people.addEventListener('change', event => {
+    const field = event.target.closest('select[data-person][data-field="vendedor_id"]');
+    if (!field || !schedule) return;
     const person = schedule.people[Number(field.dataset.person)];
-    if (person) { person[field.dataset.field] = field.value; schedule.isDirty = true; updateDraftLabel(); }
+    if (!person) return;
+    person.vendedor_id = field.value ? Number(field.value) : null;
+    schedule.isDirty = true; updateDraftLabel();
   });
   people.addEventListener('focusin', event => { if (event.target.matches('[data-field="name"]')) snapshot(); });
   $('adm-schedule-undo').addEventListener('click', () => restoreSnapshot(undoStack, redoStack));
@@ -858,9 +978,23 @@
     schedule.isDirty = true;
     renderPreview(); setStatus('Marcações copiadas para a semana selecionada.', 'success');
   });
-  $('adm-schedule-create').addEventListener('click', async () => { try { await createFromTeam(); } catch (error) { setStatus(error.message, 'error'); } });
-  $('adm-schedule-load').addEventListener('click', async () => { try { setStatus('Buscando rascunho…'); await loadDraft(); } catch (error) { setStatus(error.message, 'error'); } });
-  saveButton?.addEventListener('click', async () => { saveButton.disabled = true; setStatus('Salvando rascunho da filial…'); try { if (await persistDraft()) setStatus('Rascunho salvo para esta filial e este mês.', 'success'); else setStatus('O rascunho existente foi mantido.'); } catch (error) { setStatus(error.message, 'error'); } finally { saveButton.disabled = !schedule?.people?.length; } });
+  $('adm-schedule-create').addEventListener('click', async () => { archiveSelect.value = ''; try { await createFromTeam(); } catch (error) { setStatus(error.message, 'error'); } });
+  $('adm-schedule-refresh')?.addEventListener('click', async () => { try { setStatus('Buscando escalas arquivadas…'); const items = await atualizarHistoricoEscalas(); setStatus(`${items.length} escala(s) encontrada(s) no histórico da filial.`, 'success'); } catch (error) { setStatus(error.message, 'error'); } });
+  $('adm-schedule-load').addEventListener('click', async () => { try { setStatus('Carregando a escala salva…'); await loadDraft(); } catch (error) { setStatus(error.message, 'error'); } });
+  monthInput?.addEventListener('change', () => { if (archiveSelect) archiveSelect.value = ''; });
+  saveButton?.addEventListener('click', async () => {
+    if (!schedule) return;
+    saveButton.disabled = true; setStatus(schedule.situacao === 'conferida' ? 'Salvando alterações da escala definitiva…' : 'Salvando rascunho da filial…');
+    try {
+      const statusFinal = schedule.situacao === 'conferida' ? 'conferida' : 'rascunho';
+      if (await persistDraft(statusFinal)) {
+        setStatus(statusFinal === 'conferida' ? 'Alterações salvas na escala definitiva.' : 'Rascunho salvo para esta filial e este mês.', 'success');
+        try { await atualizarHistoricoEscalas(); } catch (error) { console.warn('[escala] histórico não atualizado após salvar:', error); }
+      } else setStatus('A escala existente foi mantida.');
+    } catch (error) { setStatus(error.message, 'error'); }
+    finally { saveButton.disabled = !schedule?.people?.length; }
+  });
+  finalizeButton?.addEventListener('click', tornarEscalaDefinitiva);
   exportButton.addEventListener('click', () => exportPdf('individual'));
   generalExportButton.addEventListener('click', () => exportPdf('general'));
   printButton?.addEventListener('click', () => exportPdf('general', true));

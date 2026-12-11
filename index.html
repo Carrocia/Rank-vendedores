@@ -31,7 +31,7 @@
 <!-- Bibliotecas de exportação (Excel, PDF e imagem): carregadas sob demanda quando o painel ADM abre — ver carregarLibsAdmin() -->
 <link rel="stylesheet" href="assets/css/site.css?v=20261130-plan-mix-v1">
 
-  <link rel="stylesheet" id="adm-styles" href="assets/css/admin.css?v=20261211-printable-schedule-v10">
+  <link rel="stylesheet" id="adm-styles" href="assets/css/admin.css?v=20261211-schedule-archive-v11">
 <link rel="stylesheet" href="assets/css/modern-redesign.css?v=20261208-product-system-v1">
 
 <!-- ═══════════════════════════════════════════════════════════════
@@ -365,8 +365,8 @@
   <script src="assets/js/supabase-admin.js?v=20261117-regional-seller-management-v1"></script>
   <script src="assets/js/admin-reports.js?v=20261108-split-v2"></script>
   <script src="assets/js/admin-sales.js?v=20261201-meta-m1-table-v1"></script>
-  <script src="assets/js/admin-analytics.js?v=20261208-priority-copy-v2"></script>
-  <script defer src="assets/js/admin-schedule.js?v=20261211-individual-pdfs-v11"></script>
+  <script src="assets/js/admin-analytics.js?v=20261211-schedule-performance-v1"></script>
+  <script defer src="assets/js/admin-schedule.js?v=20261211-schedule-archive-v12"></script>
   <script src="assets/js/admin-operations.js?v=20261108-pending-counts-v1"></script>
   <script src="assets/js/admin-opa.js?v=20261208-priority-copy-v1"></script>
   <script src="assets/js/admin-celebrations.js?v=20261108-month-picker-v1"></script>
@@ -1385,7 +1385,9 @@
             <div class="adm-schedule-setup">
               <div class="adm-schedule-month-field"><label for="adm-schedule-month">Mês da escala</label><input id="adm-schedule-month" type="month"></div>
               <button type="button" class="adm-btn adm-btn-secondary" id="adm-schedule-create">Criar do zero com a equipe ativa</button>
-              <button type="button" class="adm-btn adm-btn-secondary" id="adm-schedule-load">Abrir rascunho salvo</button>
+              <div class="adm-schedule-month-field adm-schedule-archive-field"><label for="adm-schedule-archive">Histórico da filial</label><select id="adm-schedule-archive"><option value="">Atualize para ver as escalas salvas</option></select></div>
+              <button type="button" class="adm-btn adm-btn-secondary" id="adm-schedule-refresh">Atualizar histórico</button>
+              <button type="button" class="adm-btn adm-btn-secondary" id="adm-schedule-load">Abrir escala salva</button>
             </div>
             <div class="adm-schedule-upload-row">
               <label class="adm-schedule-drop" id="adm-schedule-drop" for="adm-schedule-file">
@@ -1399,10 +1401,10 @@
                 <button type="button" class="adm-btn adm-btn-secondary" id="adm-schedule-preview-print" disabled>Prévia para impressão</button>
               </div>
             </div>
-            <p class="adm-schedule-status" id="adm-schedule-status" role="status" aria-live="polite">Selecione um PDF, crie uma escala do zero ou abra um rascunho salvo.</p>
+            <p class="adm-schedule-status" id="adm-schedule-status" role="status" aria-live="polite">Selecione um PDF, crie uma escala do zero ou abra uma escala salva no histórico da filial.</p>
             <div class="adm-schedule-preview" id="adm-schedule-preview" hidden>
-              <div class="adm-schedule-preview-head"><div><strong id="adm-schedule-period">Escala reconhecida</strong><span id="adm-schedule-count"></span></div><div class="adm-schedule-head-actions"><button type="button" class="adm-btn adm-btn-primary adm-btn-small" id="adm-schedule-save">Salvar rascunho</button><button type="button" class="adm-btn adm-btn-secondary adm-btn-small" id="adm-schedule-clear">Nova escala</button></div></div>
-              <p class="adm-schedule-review-note">Escolha uma marcação e clique nos dias. Arraste sobre várias células para preencher mais rápido. Legenda: T = trabalho · F = folga · FO = feriado · FA = férias. O rascunho pode ser aberto pelos administradores da filial.</p>
+              <div class="adm-schedule-preview-head"><div><strong id="adm-schedule-period">Escala reconhecida</strong><span id="adm-schedule-count"></span></div><div class="adm-schedule-head-actions"><button type="button" class="adm-btn adm-btn-secondary adm-btn-small" id="adm-schedule-save">Salvar rascunho</button><button type="button" class="adm-btn adm-btn-primary adm-btn-small" id="adm-schedule-finalize">Tornar escala definitiva</button><button type="button" class="adm-btn adm-btn-secondary adm-btn-small" id="adm-schedule-clear">Nova escala</button></div></div>
+              <p class="adm-schedule-review-note">Escolha uma marcação e clique nos dias. Vincule cada linha ao cadastro do vendedor para usar os dias previstos no relatório analítico. T = trabalho · F = folga · FO = feriado · FA = férias. Escalas definitivas ficam arquivadas por filial e mês.</p>
               <div class="adm-schedule-editor-tools"><div class="adm-schedule-brush" role="group" aria-label="Marcação para aplicar"><button type="button" data-brush="T" aria-pressed="true">T · Trabalho</button><button type="button" data-brush="F" aria-pressed="false">F · Folga</button><button type="button" data-brush="FO" aria-pressed="false">FO · Feriado</button><button type="button" data-brush="FA" aria-pressed="false">FA · Férias</button><button type="button" data-brush="" aria-pressed="false">Limpar</button></div><div class="adm-schedule-edit-actions"><label class="adm-schedule-week-field">Semana <select id="adm-schedule-week"></select></label><button type="button" class="adm-btn adm-btn-secondary adm-btn-small" id="adm-schedule-copy-week">Copiar semana</button><button type="button" class="adm-btn adm-btn-secondary adm-btn-small" id="adm-schedule-paste-week" disabled>Aplicar na semana selecionada</button><button type="button" class="adm-btn adm-btn-secondary adm-btn-small" id="adm-schedule-undo" disabled>Desfazer</button><button type="button" class="adm-btn adm-btn-secondary adm-btn-small" id="adm-schedule-redo" disabled>Refazer</button><button type="button" class="adm-btn adm-btn-secondary adm-btn-small" id="adm-schedule-add-person">Adicionar colaborador</button></div></div>
               <div class="adm-schedule-people" id="adm-schedule-people"></div>
             </div>

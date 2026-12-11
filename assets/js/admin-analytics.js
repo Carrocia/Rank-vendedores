@@ -1116,6 +1116,28 @@ async function preencherFichaAnalitica(selecionado, carreira, detalhesVendas = {
   if (rankMensal) card.dataset.rank = String(rankMensal).toLowerCase(); else delete card.dataset.rank;
 }
 
+const _cacheEscalaDefinitivaAnalitica = new Map();
+window.invalidarCacheEscalaDefinitivaAnalitica = () => _cacheEscalaDefinitivaAnalitica.clear();
+
+async function carregarEscalaDefinitivaAnalitica(filialId, mes, ano) {
+  const chave = `${filialId}:${ano}-${String(mes).padStart(2, '0')}`;
+  if (_cacheEscalaDefinitivaAnalitica.has(chave)) return _cacheEscalaDefinitivaAnalitica.get(chave);
+  const carregamento = (async () => {
+    if (!window._supabase || !filialId) return { data: null, error: 'Filial indisponível' };
+    const { data, error } = await window._supabase.from('escalas_mensais')
+      .select('dados,situacao,atualizado_em')
+      .eq('filial_id', filialId).eq('ano', ano).eq('mes', mes).eq('situacao', 'conferida').maybeSingle();
+    return { data, error: error?.message || null };
+  })();
+  _cacheEscalaDefinitivaAnalitica.set(chave, carregamento);
+  try { return await carregamento; }
+  catch (error) { _cacheEscalaDefinitivaAnalitica.delete(chave); return { data: null, error: error.message || String(error) }; }
+}
+
+function normalizarNomeParaEscala(nome) {
+  return String(nome || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toLocaleLowerCase('pt-BR');
+}
+
 async function gerarRelatorioAnaliticoPDF(evt, opcoes = {}) {
   const selecionado = opcoes.selecionado || obterPerfilAnaliticoSelecionado();
   const botao = opcoes.botao || evt?.currentTarget || document.getElementById('an-relatorio-pdf-btn');
@@ -1157,6 +1179,7 @@ async function gerarRelatorioAnaliticoPDF(evt, opcoes = {}) {
     const vendedorId = String(cadastro?.id || vendedor.id);
     const filialVendedorId = Number(cadastro?.filial_id ?? vendedor.filial_id ?? window.FILIAL_ATUAL_ID);
     const incluiOpaNoRelatorio = !externo;
+    const escalaCarregada = await carregarEscalaDefinitivaAnalitica(filialVendedorId, mes, ano);
     let resultadoOpa = null;
     if (incluiOpaNoRelatorio) {
       const { data, error } = await window._supabase.from('opa_resultados_mensais')
@@ -1246,6 +1269,39 @@ async function gerarRelatorioAnaliticoPDF(evt, opcoes = {}) {
         { nome: 'M2 · etapa intermediária', meta: Number(metasVendas.meta_m2 || 0) },
         { nome: 'M1 · etapa avançada', meta: Number(metasVendas.meta_m1 || metaVendas) },
       ].filter(item => item.meta > 0);
+    const escalaDados = escalaCarregada.data?.dados || {};
+    const pessoasEscala = Array.isArray(escalaDados.people) ? escalaDados.people : [];
+    const matchesPorId = pessoasEscala.filter(person => person.vendedor_id != null && String(person.vendedor_id) === vendedorId);
+    const matchesPorNome = pessoasEscala.filter(person => normalizarNomeParaEscala(person.name) === normalizarNomeParaEscala(vendedor.nome));
+    const pessoaEscala = matchesPorId.length === 1 ? matchesPorId[0] : matchesPorId.length === 0 && matchesPorNome.length === 1 ? matchesPorNome[0] : null;
+    const diasEscala = Array.isArray(pessoaEscala?.days) ? pessoaEscala.days : [];
+    const diasTrabalhoEscalados = diasEscala.filter(state => state === 'T' || state === 'V').length;
+    const diasFolgaEscalados = diasEscala.filter(state => state === 'F').length;
+    const diasFeriadoEscalados = diasEscala.filter(state => state === 'FO').length;
+    const diasFeriasEscalados = diasEscala.filter(state => state === 'FA').length;
+    const partesDataManaus = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Manaus', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+    const anoManaus = Number(partesDataManaus.find(part => part.type === 'year')?.value);
+    const mesManaus = Number(partesDataManaus.find(part => part.type === 'month')?.value);
+    const diaManaus = Number(partesDataManaus.find(part => part.type === 'day')?.value);
+    const escalaMesVigente = ano === anoManaus && mes === mesManaus;
+    const diaReferenciaEscala = escalaMesVigente ? diaManaus : mesEncerrado || periodoFechado ? diasNoMes : 0;
+    const diasEscaladosDecorridos = diasEscala.slice(0, diaReferenciaEscala).filter(state => state === 'T' || state === 'V').length;
+    const diasEscaladosRestantes = escalaMesVigente ? diasEscala.slice(diaReferenciaEscala).filter(state => state === 'T' || state === 'V').length : 0;
+    const vendasPorDiaEscalado = diasEscaladosDecorridos > 0 ? vendasContabilizadasMeta / diasEscaladosDecorridos : null;
+    const vendasEsperadasPeloRitmo = escalaMesVigente && diasTrabalhoEscalados > 0 && metaVendas > 0
+      ? metaVendas * diasEscaladosDecorridos / diasTrabalhoEscalados : null;
+    const vendasNecessariasPorDiaEscalado = escalaMesVigente && diasEscaladosRestantes > 0 && metaVendas > vendasContabilizadasMeta
+      ? (metaVendas - vendasContabilizadasMeta) / diasEscaladosRestantes : null;
+    const diasTrabalhoComVendas = new Set(registrosMeta.map(item => Number(item.data.slice(8, 10)))
+      .filter((dia, index, lista) => dia > 0 && lista.indexOf(dia) === index && ['T', 'V'].includes(diasEscala[dia - 1]))).size;
+    const resumoEscala = {
+      disponivel: Boolean(pessoaEscala), erro: escalaCarregada.error,
+      diasTrabalho: diasTrabalhoEscalados, diasFolga: diasFolgaEscalados,
+      diasFeriado: diasFeriadoEscalados, diasFerias: diasFeriasEscalados,
+      diasDecorridos: diasEscaladosDecorridos, diasRestantes: diasEscaladosRestantes,
+      vendasPorDiaEscalado, vendasEsperadasPeloRitmo, vendasNecessariasPorDiaEscalado,
+      diasComVendas: diasTrabalhoComVendas, dias: diasEscala,
+    };
     const metaRenovacaoM1 = Number(metasRenovacao.meta_m1 || 0);
     const metasRenovacaoEtapas = [
       { nome: 'M3 · etapa inicial', meta: Number(metasRenovacao.meta_m3 || 0) },
@@ -1546,9 +1602,54 @@ async function gerarRelatorioAnaliticoPDF(evt, opcoes = {}) {
     doc.addPage();
     cabecalho('Como seu mês aconteceu', `Ativações, produtos e indicadores comerciais${periodoFechado ? '' : ' · PRÉVIA'}`);
     y = 54;
+    y = tituloSecao('Sua escala e os dias disponíveis para vender', y);
+    if (resumoEscala.disponivel) {
+      const jornadaCards = [
+        ['DIAS PREVISTOS DE TRABALHO', resumoEscala.diasTrabalho],
+        ['FOLGAS', resumoEscala.diasFolga],
+        ['FERIADOS', resumoEscala.diasFeriado],
+        ['FÉRIAS', resumoEscala.diasFerias],
+      ];
+      const jornadaGap = 3, jornadaCardW = (178 - jornadaGap * (jornadaCards.length - 1)) / jornadaCards.length;
+      jornadaCards.forEach(([label, value], index) => {
+        const x = 16 + index * (jornadaCardW + jornadaGap);
+        doc.setFillColor(248, 251, 253); doc.setDrawColor(...line); doc.roundedRect(x, y, jornadaCardW, 22, 2, 2, 'FD');
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(5.6); doc.setTextColor(...muted); doc.text(label, x + 3, y + 6);
+        doc.setFontSize(12); doc.setTextColor(...azul); doc.text(formatoInteiro(value), x + 3, y + 16);
+      });
+      y += 27;
+      const textoJornada = escalaMesVigente
+        ? `Até ${String(diaReferenciaEscala).padStart(2, '0')}/${String(mes).padStart(2, '0')}: ${resumoEscala.diasDecorridos} dia(s) de trabalho previstos já passaram; restam ${resumoEscala.diasRestantes} no mês.`
+        : `No mês, houve ${resumoEscala.diasTrabalho} dias previstos de trabalho e venda em ${resumoEscala.diasComVendas} desses dias.`;
+      doc.setFillColor(...pale); doc.setDrawColor(...line); doc.roundedRect(16, y, 178, 32, 2.5, 2.5, 'FD');
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(...tinta); doc.text(doc.splitTextToSize(textoJornada, 170).slice(0, 2), 20, y + 7);
+      if (escalaMesVigente && resumoEscala.vendasEsperadasPeloRitmo != null) {
+        const diferencaRitmo = Math.round(vendasContabilizadasMeta - resumoEscala.vendasEsperadasPeloRitmo);
+        const textoRitmoAtual = `Ritmo linear da meta: ${Math.round(resumoEscala.vendasEsperadasPeloRitmo)} venda(s) esperada(s) até hoje; ${formatoInteiro(vendasContabilizadasMeta)} feita(s) (${diferencaRitmo >= 0 ? '+' : ''}${formatoInteiro(diferencaRitmo)}).`;
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(6.2); doc.setTextColor(...muted); doc.text(doc.splitTextToSize(textoRitmoAtual, 170).slice(0, 1), 20, y + 14);
+      }
+      const rotuloMetaRitmo = externo ? 'meta individual' : 'M1';
+      const ritmoJornada = escalaMesVigente
+        ? metaVendas <= 0 ? 'Meta individual de vendas não configurada para este período.'
+          : vendasContabilizadasMeta >= metaVendas ? `${rotuloMetaRitmo} atingida.`
+            : resumoEscala.diasRestantes === 0 ? `Sem dias de trabalho escalados restantes para alcançar ${rotuloMetaRitmo}.`
+              : `Para atingir ${rotuloMetaRitmo} (${formatoInteiro(metaVendas)} vendas), o ritmo necessário é de ${resumoEscala.vendasNecessariasPorDiaEscalado.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} venda(s) por dia escalado restante.`
+        : `Média do período: ${resumoEscala.vendasPorDiaEscalado == null ? '—' : resumoEscala.vendasPorDiaEscalado.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} venda(s) por dia previsto de trabalho.`;
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(6.5); doc.setTextColor(...azul); doc.text(doc.splitTextToSize(ritmoJornada, 170).slice(0, 1), 20, y + 23);
+      y += 37;
+      textoQuebrado('A escala mostra dias previstos de trabalho (T), não confirma a presença efetiva. O ritmo usa apenas os dias T/V registrados na escala definitiva.', 16, y, 178, 6.2);
+      y += 9;
+    } else {
+      doc.setFillColor(248, 251, 253); doc.setDrawColor(...line); doc.roundedRect(16, y, 178, 20, 2.5, 2.5, 'FD');
+      const mensagemEscala = escalaCarregada.error
+        ? 'Não foi possível consultar a escala definitiva deste mês. Os indicadores por dia escalado não foram calculados.'
+        : 'Ainda não há escala definitiva salva ou não foi possível vincular esta pessoa a um vendedor.';
+      textoQuebrado(mensagemEscala, 20, y + 8, 168, 7);
+      y += 25;
+    }
     y = tituloSecao('Vendas que contam para a meta · por dia', y);
     doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(...muted);
-    doc.text(`Total: ${formatoInteiro(vendasContabilizadasMeta)} vendas elegíveis · contagem pela data de ativação.`, 16, y);
+    doc.text(`Total: ${formatoInteiro(vendasContabilizadasMeta)} vendas elegíveis · barra = data de ativação${resumoEscala.disponivel ? ' · ponto azul = dia previsto de trabalho' : ''}.`, 16, y);
     y += 5;
     const chartX = 19, chartW = 174, chartH = 45, chartY = y + chartH;
     const maxDia = Math.max(1, ...vendasPorDia.map(item => item.qtd));
@@ -1576,8 +1677,11 @@ async function gerarRelatorioAnaliticoPDF(evt, opcoes = {}) {
       }
       doc.setFont('helvetica', 'normal'); doc.setFontSize(4.5); doc.setTextColor(...muted);
       doc.text(String(item.dia), centro, chartY + 4, { align: 'center' });
+      if (['T', 'V'].includes(resumoEscala.dias[item.dia - 1])) {
+        doc.setFillColor(...ciano); doc.circle(centro, chartY + 7.5, .55, 'F');
+      }
     });
-    y = chartY + 12;
+    y = chartY + 15;
     y = tituloSecao('Planos que contam para a meta', y);
     if (listaPlanos.length) {
       doc.autoTable({ startY: y, theme: 'striped', head: [['Produto cadastrado', 'Quantidade', 'Participação']],
