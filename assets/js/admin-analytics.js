@@ -2118,6 +2118,7 @@ async function gerarRelatorioGerencialRegionalPDF(evt) {
     const notasOpa = opaAtualParticipantes.map(item => item.nota_atendimento).filter(valor => valor != null && Number.isFinite(Number(valor))).map(Number);
     const notaOpaMedia = notasOpa.length ? notasOpa.reduce((total, valor) => total + valor, 0) / notasOpa.length : null;
     const metaGlobalVendas = contexto.cache.metasFilial || {};
+    const metaM1VendasRegional = Number(metaGlobalVendas.mensal_m1 || 0);
     const metaGlobalRenov = contexto.cache.metasRenovacaoFilial || {
       meta_m3: contexto.cache.metasRenovCancel?.renovacoes_m3,
       meta_m2: contexto.cache.metasRenovCancel?.renovacoes_m2,
@@ -2313,7 +2314,6 @@ async function gerarRelatorioGerencialRegionalPDF(evt) {
     doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...azul); doc.text('Pontos de atenção e ações sugeridas', 14, y);
     y += 3;
     const leiturasGerenciais = [];
-    const metaM1VendasRegional = Number(metasVendasRegional.mensal_m1 || 0);
     if (metaM1VendasRegional > 0 && totais.vendas < metaM1VendasRegional) {
       const faltamM1 = metaM1VendasRegional - totais.vendas;
       const leituraRitmo = ritmoRegional?.disponivel
