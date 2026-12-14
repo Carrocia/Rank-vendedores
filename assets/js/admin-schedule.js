@@ -938,6 +938,22 @@
     if (event.dataTransfer) {
       event.dataTransfer.effectAllowed = 'move';
       event.dataTransfer.setData('text/plain', String(sourceIndex));
+      // Use the complete schedule row as the native drag preview, so the
+      // collaborator's days travel with their name instead of a tiny icon.
+      const ghost = document.createElement('table');
+      const ghostBody = document.createElement('tbody');
+      const ghostRow = row.cloneNode(true);
+      const bounds = row.getBoundingClientRect();
+      ghostRow.classList.remove('is-dragging', 'is-drop-before', 'is-drop-after');
+      ghost.className = 'adm-schedule-drag-ghost';
+      ghost.style.width = `${bounds.width}px`;
+      ghost.style.height = `${bounds.height}px`;
+      ghostRow.querySelectorAll('[data-drag-person]').forEach(item => { item.draggable = false; });
+      ghostBody.appendChild(ghostRow);
+      ghost.appendChild(ghostBody);
+      document.body.appendChild(ghost);
+      event.dataTransfer.setDragImage(ghost, Math.min(event.clientX - bounds.left, bounds.width), Math.min(event.clientY - bounds.top, bounds.height));
+      requestAnimationFrame(() => ghost.remove());
     }
   });
   people.addEventListener('dragover', event => {
