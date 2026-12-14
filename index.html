@@ -31,7 +31,7 @@
 <!-- Bibliotecas de exportação (Excel, PDF e imagem): carregadas sob demanda quando o painel ADM abre — ver carregarLibsAdmin() -->
 <link rel="stylesheet" href="assets/css/site.css?v=20261130-plan-mix-v1">
 
-  <link rel="stylesheet" id="adm-styles" href="assets/css/admin.css?v=20261214-operational-schedule-v14">
+  <link rel="stylesheet" id="adm-styles" href="assets/css/admin.css?v=20261214-observabilidade-v1">
 <link rel="stylesheet" href="assets/css/modern-redesign.css?v=20261208-product-system-v1">
 
 <!-- ═══════════════════════════════════════════════════════════════
@@ -363,6 +363,7 @@
 <script src="assets/js/config-data.js?v=20261109-opa-clean-v2"></script>
   <script src="assets/js/dashboard.js?v=20261208-priority-copy-v2"></script>
   <script src="assets/js/supabase-admin.js?v=20261117-regional-seller-management-v1"></script>
+  <script src="assets/js/admin-observability.js?v=20261214-v1"></script>
   <script src="assets/js/admin-reports.js?v=20261108-split-v2"></script>
   <script src="assets/js/admin-sales.js?v=20261201-meta-m1-table-v1"></script>
   <script src="assets/js/admin-analytics.js?v=20261214-gerencial-ritmo-acoes-v4"></script>
@@ -474,6 +475,7 @@
           <button class="adm-nav-item" data-section="tema" id="adm-nav-tema" title="Tema do Site" aria-label="Tema do Site" style="display:none;"><span class="nav-icon"><svg class="adm-icon" aria-hidden="true"><use href="#adm-icon-palette"/></svg></span><span class="nav-label">Tema do Site</span></button>
           <button class="adm-nav-item" data-section="admins" id="adm-nav-admins" title="Contas Regionais" aria-label="Contas Regionais" style="display:none;"><span class="nav-icon"><svg class="adm-icon" aria-hidden="true"><use href="#adm-icon-lock"/></svg></span><span class="nav-label">Contas Regionais</span></button>
           <button class="adm-nav-item" data-section="filiais-admin" id="adm-nav-filiais" title="Filiais e Regionais" aria-label="Filiais e Regionais" style="display:none;"><span class="nav-icon"><svg class="adm-icon" aria-hidden="true"><use href="#adm-icon-building"/></svg></span><span class="nav-label">Filiais e Regionais</span></button>
+          <button class="adm-nav-item" data-section="observabilidade" id="adm-nav-observabilidade" title="Uso e saúde do sistema" aria-label="Uso e saúde do sistema" style="display:none;"><span class="nav-icon"><svg class="adm-icon" aria-hidden="true"><use href="#adm-icon-chart"/></svg></span><span class="nav-label">Uso e saúde do sistema</span></button>
         </div>
         <button class="adm-nav-item danger" id="adm-logout-btn" title="Sair" aria-label="Sair"><span class="nav-icon"><svg class="adm-icon" aria-hidden="true"><use href="#adm-icon-logout"/></svg></span><span class="nav-label">Sair</span></button>
       </nav>
@@ -1938,6 +1940,37 @@
               <tbody id="adm-filiais-tbody"><tr><td colspan="5" class="adm-empty-state">Carregando filiais…</td></tr></tbody>
             </table>
           </div>
+        </section>
+
+        <section class="adm-section" id="sec-observabilidade" hidden>
+          <div class="adm-section-title">Uso e saúde do sistema</div>
+          <p class="adm-page-lead">Acompanhe sessões ativas, consumo do Supabase e erros recentes da aplicação.</p>
+          <div class="obs-toolbar">
+            <span id="obs-atualizado-em" class="adm-muted-copy">Aguardando dados…</span>
+            <div class="obs-toolbar-actions">
+              <button type="button" class="adm-btn adm-btn-secondary" id="obs-atualizar">Atualizar agora</button>
+              <button type="button" class="adm-btn adm-btn-secondary" id="obs-limpar-logs">Limpar registros de erro</button>
+            </div>
+          </div>
+          <div class="obs-metrics-grid" aria-live="polite">
+            <article class="obs-metric-card obs-metric-accent"><span class="obs-metric-label">Visitantes ativos</span><strong id="obs-visitantes">—</strong><small>Sessões públicas com atividade nos últimos 3 minutos</small></article>
+            <article class="obs-metric-card"><span class="obs-metric-label">Administradores ativos</span><strong id="obs-administradores">—</strong><small>Sessões administrativas ativas nos últimos 3 minutos</small></article>
+            <article class="obs-metric-card"><span class="obs-metric-label">Banco PostgreSQL</span><strong id="obs-banco">—</strong><small id="obs-banco-detalhe">Tamanho atual do banco de dados</small></article>
+            <article class="obs-metric-card"><span class="obs-metric-label">Arquivos no Storage</span><strong id="obs-storage">—</strong><small>Espaço ocupado pelos arquivos armazenados</small></article>
+          </div>
+          <div class="obs-health-row">
+            <article class="obs-health-card"><span>Erros nas últimas 24 horas</span><strong id="obs-erros-24h">—</strong></article>
+            <article class="obs-health-card"><span>Erros nos últimos 7 dias</span><strong id="obs-erros-7d">—</strong></article>
+            <p class="obs-limit-note">Os acessos são estimativas por sessão de navegador, não pessoas únicas. O tamanho do banco não representa sozinho a cota de cobrança do Supabase.</p>
+          </div>
+          <div class="adm-section-title adm-subsection-title is-plain">Erros registrados</div>
+          <div class="adm-table-wrap obs-table-wrap">
+            <table class="adm-table">
+              <thead><tr><th>Ocorrido em</th><th>Tipo</th><th>Erro</th><th>Página</th><th>HTTP</th></tr></thead>
+              <tbody id="obs-erros-tbody"><tr><td colspan="5" class="adm-empty-state">Carregando registros…</td></tr></tbody>
+            </table>
+          </div>
+          <p id="obs-status" class="obs-status" role="status"></p>
         </section>
 
       </main>

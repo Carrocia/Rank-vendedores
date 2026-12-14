@@ -963,6 +963,10 @@ function adm_hidePanel() {
 }
 
 function adm_navigateTo(sectionId) {
+  if (sectionId === 'observabilidade' && window.OBSERVABILITY_OWNER_ACTIVE !== true) {
+    showToast('Esta área é exclusiva da conta proprietária do sistema.', 'error');
+    return;
+  }
   if (['rede', 'admins', 'filiais-admin', 'planos', 'tema'].includes(sectionId) && !ehSuperAdminAtual()) {
     showToast('Somente o superadministrador pode abrir esta área.', 'error');
     return;
