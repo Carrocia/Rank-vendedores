@@ -73,6 +73,12 @@
 .adm-schedule-board .adm-schedule-name-cell { position:sticky; left:0; z-index:2; width:245px; min-width:245px; max-width:245px; padding:7px 10px; background:var(--surface); text-align:left; }
 .adm-schedule-board thead .adm-schedule-name-cell { z-index:4; }
 .adm-schedule-name-line { display:flex; align-items:center; gap:5px; }
+.adm-schedule-drag-handle { flex:0 0 20px; width:20px; height:26px; padding:0; border:1px solid transparent; border-radius:5px; background:transparent; color:var(--text-muted); font:inherit; font-size:1rem; line-height:1; cursor:grab; touch-action:none; }
+.adm-schedule-drag-handle:hover,.adm-schedule-drag-handle:focus-visible { border-color:var(--border); background:var(--adm-hover-bg,var(--surface)); color:var(--accent); outline:none; }
+.adm-schedule-drag-handle:active { cursor:grabbing; }
+.adm-schedule-board tbody tr.is-dragging { opacity:.4; }
+.adm-schedule-board tbody tr.is-drop-before > th,.adm-schedule-board tbody tr.is-drop-before > td { box-shadow:inset 0 2px 0 var(--accent); }
+.adm-schedule-board tbody tr.is-drop-after > th,.adm-schedule-board tbody tr.is-drop-after > td { box-shadow:inset 0 -2px 0 var(--accent); }
 .adm-schedule-name-cell input { width:100%; min-width:0; padding:6px 7px; border:1px solid transparent; border-radius:6px; background:transparent; color:var(--text); font:inherit; font-size:.76rem; font-weight:700; }
 .adm-schedule-name-cell input:focus { border-color:var(--accent); outline:none; background:var(--adm-input-bg,var(--surface)); }
 .adm-schedule-name-cell small { display:block; padding:2px 7px 0; color:var(--text-muted); font-size:.61rem; font-weight:500; }

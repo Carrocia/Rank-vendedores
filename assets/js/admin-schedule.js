@@ -349,11 +349,17 @@
     head.appendChild(headerRow); table.appendChild(head);
     const body = document.createElement('tbody');
     schedule.people.forEach((person, personIndex) => {
-      const row = document.createElement('tr'), nameCell = document.createElement('th'); nameCell.className = 'adm-schedule-name-cell';
+      const row = document.createElement('tr'), nameCell = document.createElement('th');
+      row.dataset.personRow = String(personIndex);
+      nameCell.className = 'adm-schedule-name-cell';
       const line = document.createElement('div'); line.className = 'adm-schedule-name-line';
+      const dragHandle = document.createElement('button'); dragHandle.type = 'button'; dragHandle.className = 'adm-schedule-drag-handle';
+      dragHandle.draggable = true; dragHandle.dataset.dragPerson = String(personIndex);
+      dragHandle.setAttribute('aria-label', `Arrastar ${person.name || `colaborador ${personIndex + 1}`} para mudar a ordem`);
+      dragHandle.title = 'Segure e arraste para mudar a ordem'; dragHandle.textContent = '⠿';
       const nameField = document.createElement('input'); nameField.value = person.name || ''; nameField.dataset.person = String(personIndex); nameField.dataset.field = 'name'; nameField.setAttribute('aria-label', `Nome do colaborador ${personIndex + 1}`); nameField.autocomplete = 'off';
       const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'adm-schedule-remove-person'; remove.dataset.removePerson = String(personIndex); remove.setAttribute('aria-label', `Remover ${person.name || 'colaborador'}`); remove.textContent = '×';
-      line.append(nameField, remove); nameCell.appendChild(line);
+      line.append(dragHandle, nameField, remove); nameCell.appendChild(line);
       const linkLabel = document.createElement('label'); linkLabel.className = 'adm-schedule-vendor-link';
       const linkCaption = document.createElement('span'); linkCaption.textContent = 'Vincular ao vendedor';
       const linkSelect = document.createElement('select'); linkSelect.dataset.person = String(personIndex); linkSelect.dataset.field = 'vendedor_id';
@@ -921,6 +927,56 @@
     button.setAttribute('aria-label', `${person.name}, ${dayIndex + 1} de ${MONTHS[schedule.period.month]}: ${STATE_LABELS[brush] || 'sem marcação'}`);
     button.title = button.getAttribute('aria-label');
   }
+  people.addEventListener('dragstart', event => {
+    const handle = event.target.closest('[data-drag-person]');
+    if (!handle || !schedule) return;
+    const row = handle.closest('[data-person-row]');
+    if (!row) return;
+    const sourceIndex = Number(handle.dataset.dragPerson);
+    people.dataset.draggingPerson = String(sourceIndex);
+    row.classList.add('is-dragging');
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', String(sourceIndex));
+    }
+  });
+  people.addEventListener('dragover', event => {
+    const row = event.target.closest('[data-person-row]');
+    const sourceIndex = Number(people.dataset.draggingPerson);
+    if (!row || !Number.isInteger(sourceIndex) || !schedule || Number(row.dataset.personRow) === sourceIndex) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+    people.querySelectorAll('.is-drop-before,.is-drop-after').forEach(item => item.classList.remove('is-drop-before', 'is-drop-after'));
+    const bounds = row.getBoundingClientRect();
+    row.classList.add(event.clientY < bounds.top + bounds.height / 2 ? 'is-drop-before' : 'is-drop-after');
+  });
+  people.addEventListener('drop', event => {
+    const row = event.target.closest('[data-person-row]');
+    const sourceIndex = Number(people.dataset.draggingPerson);
+    if (!row || !Number.isInteger(sourceIndex) || !schedule) return;
+    event.preventDefault();
+    const targetIndex = Number(row.dataset.personRow);
+    const bounds = row.getBoundingClientRect();
+    const insertAfter = event.clientY >= bounds.top + bounds.height / 2;
+    let destinationIndex = targetIndex + (insertAfter ? 1 : 0);
+    if (sourceIndex < destinationIndex) destinationIndex--;
+    destinationIndex = Math.max(0, Math.min(destinationIndex, schedule.people.length - 1));
+    if (destinationIndex !== sourceIndex) {
+      snapshot();
+      const [person] = schedule.people.splice(sourceIndex, 1);
+      schedule.people.splice(destinationIndex, 0, person);
+      schedule.isDirty = true;
+      renderPreview();
+      setStatus(`${person.name || 'Colaborador'} movido para a posição ${destinationIndex + 1}. Salve a escala para manter a nova ordem.`, 'success');
+    }
+    delete people.dataset.draggingPerson;
+    people.querySelectorAll('.is-dragging,.is-drop-before,.is-drop-after').forEach(item => item.classList.remove('is-dragging', 'is-drop-before', 'is-drop-after'));
+  });
+  people.addEventListener('dragend', event => {
+    if (!event.target.closest('[data-drag-person]')) return;
+    delete people.dataset.draggingPerson;
+    people.querySelectorAll('.is-dragging,.is-drop-before,.is-drop-after').forEach(item => item.classList.remove('is-dragging', 'is-drop-before', 'is-drop-after'));
+  });
   people.addEventListener('pointerdown', event => {
     const button = event.target.closest('.adm-schedule-day'); if (!button || !schedule) return;
     event.preventDefault(); snapshot(); painting = true; applyMark(button);
