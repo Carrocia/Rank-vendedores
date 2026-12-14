@@ -1977,6 +1977,22 @@ async function consultarFechamentoGerencial(mes, ano) {
   return Boolean(data);
 }
 
+function mapearJornadaGerencial(escalaData, vendedor, diaCorte, diasNoMes) {
+  const pessoas = Array.isArray(escalaData?.people) ? escalaData.people : [];
+  const porId = pessoas.filter(person => person.vendedor_id != null && String(person.vendedor_id) === String(vendedor.id));
+  const porNome = pessoas.filter(person => normalizarNomeParaEscala(person.name) === normalizarNomeParaEscala(vendedor.nome));
+  const pessoa = porId.length === 1 ? porId[0] : porId.length === 0 && porNome.length === 1 ? porNome[0] : null;
+  const dias = Array.isArray(pessoa?.days) ? pessoa.days : [];
+  if (!pessoa || !dias.length) return null;
+  const limite = Math.max(0, Math.min(Number(diaCorte) || 0, Number(diasNoMes) || dias.length));
+  const contaTrabalho = estado => estado === 'T' || estado === 'V';
+  return {
+    diasTotais: dias.filter(contaTrabalho).length,
+    diasDecorridos: dias.slice(0, limite).filter(contaTrabalho).length,
+    diasRestantes: dias.slice(limite, diasNoMes).filter(contaTrabalho).length,
+  };
+}
+
 async function gerarRelatorioGerencialRegionalPDF(evt) {
   const botao = evt?.currentTarget || document.getElementById('an-gerencial-pdf-btn');
   const seletor = document.getElementById('an-period-select');
@@ -2055,8 +2071,13 @@ async function gerarRelatorioGerencialRegionalPDF(evt) {
     const diaCorteComparacao2 = comparaMesmoTrecho ? Math.min(diaCorte, ultimoDiaMesAnterior2) : null;
     const comparativoFechado = fechado && anteriorFechado && Boolean(anterior);
     const modoComparacao = comparaMesmoTrecho ? 'mesmo trecho do mês anterior' : comparativoFechado ? 'mês fechado anterior' : '';
+    const escalaGerencial = mesVigente && !fechado
+      ? await carregarEscalaDefinitivaAnalitica(Number(window.FILIAL_ATUAL_ID), periodo.mesNum, periodo.ano)
+      : { data: null, error: null };
+    const corteAtualLabel = `${String(diaCorte).padStart(2, '0')}/${String(periodo.mesNum).padStart(2, '0')}`;
+    const corteAnteriorLabel = `${String(diaCorteComparacao || diaCorte).padStart(2, '0')}/${String(mesAnterior).padStart(2, '0')}`;
     const resumoComparacao = comparaMesmoTrecho
-      ? `Vendas até o dia ${diaCorte}; comparação anterior até o dia ${diaCorteComparacao}; renovações e Opa aguardam fechamento`
+      ? `Dados parciais até ${corteAtualLabel} · comparação até ${corteAnteriorLabel} · renovações e Opa sem comparação até o fechamento`
       : comparativoFechado ? `Comparação com ${nomeMesAnterior}, mês fechado` : 'Sem comparação anterior disponível';
     const vendedoresAtuais = mapearResultadosGerenciais(contextoComRoster, opaAtual, diaCorteAtual);
     const vendedoresAnteriores = anteriorComRoster
@@ -2071,6 +2092,9 @@ async function gerarRelatorioGerencialRegionalPDF(evt) {
       ...item,
       anterior: mapaAnterior.get(item.id) || null,
       anterior2: mapaAnterior2.get(item.id) || null,
+      jornada: mesVigente && !fechado
+        ? mapearJornadaGerencial(escalaGerencial.data?.dados, item, diaCorte, periodo.diasNoMes)
+        : null,
     }));
     const soma = (lista, chaveValor) => lista.reduce((total, item) => total + Number(item[chaveValor] || 0), 0);
     const totaisMetaRegional = calcularTotalMetaRegionalGerencial(contextoComRoster, diaCorteAtual);
@@ -2097,6 +2121,21 @@ async function gerarRelatorioGerencialRegionalPDF(evt) {
       meta_m2: contexto.cache.metasRenovCancel?.renovacoes_m2,
       meta_m1: contexto.cache.metasRenovCancel?.renovacoes_m1,
     };
+    const formatoUmaCasa = valor => Number(valor || 0).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    const equipeConsideradaNoRank = vendedores;
+    const equipeSemJornada = equipeConsideradaNoRank.filter(item => !item.jornada);
+    const jornadasEquipe = equipeConsideradaNoRank.map(item => item.jornada).filter(Boolean);
+    const jornadaRegionalCompleta = Boolean(escalaGerencial.data && equipeConsideradaNoRank.length && equipeSemJornada.length === 0);
+    const diasEquipeDecorridos = jornadasEquipe.reduce((total, item) => total + item.diasDecorridos, 0);
+    const diasEquipeRestantes = jornadasEquipe.reduce((total, item) => total + item.diasRestantes, 0);
+    const diasEquipeTotais = jornadasEquipe.reduce((total, item) => total + item.diasTotais, 0);
+    const ritmoRegional = mesVigente && !fechado && metaM1VendasRegional > 0 ? {
+      disponivel: jornadaRegionalCompleta && diasEquipeTotais > 0,
+      esperado: jornadaRegionalCompleta && diasEquipeTotais > 0 ? metaM1VendasRegional * diasEquipeDecorridos / diasEquipeTotais : null,
+      restante: jornadaRegionalCompleta && diasEquipeRestantes > 0 && totais.vendas < metaM1VendasRegional
+        ? (metaM1VendasRegional - totais.vendas) / diasEquipeRestantes : null,
+      diasRestantes: jornadaRegionalCompleta ? diasEquipeRestantes : 0,
+    } : null;
     const cancelamentos = contexto.cache.metasRenovCancel?.cancelamentos_atual == null
       ? null : Number(contexto.cache.metasRenovCancel.cancelamentos_atual);
     const metasCancelamento = contexto.cache.metasRenovCancel || {};
@@ -2134,6 +2173,15 @@ async function gerarRelatorioGerencialRegionalPDF(evt) {
       const percentual = Math.round(atual / alvo.valor * 100);
       if (atual >= alvo.valor) return `${alvo.nome} atingida · ${fInt(atual)}/${fInt(alvo.valor)} (${percentual}%)`;
       return `${alvo.nome}: ${fInt(atual)}/${fInt(alvo.valor)} (${percentual}%) · faltam ${fInt(alvo.valor - atual)}`;
+    };
+    const progressoComMetaPrincipal = (realizado, etapas) => {
+      const etapasNumericas = etapas.map(etapa => ({ ...etapa, valor: Number(etapa.valor || 0) }));
+      const metaM1 = etapasNumericas.find(etapa => etapa.nome === 'M1')?.valor || 0;
+      const atual = Number(realizado || 0);
+      const distanciaM1 = metaM1 > 0
+        ? atual >= metaM1 ? 'M1 atingida' : `M1: faltam ${fInt(metaM1 - atual)}`
+        : 'M1 não cadastrada';
+      return `${progressoMetaRegional(atual, etapasNumericas)} · ${distanciaM1}`;
     };
     const leituraCancelamentos = () => {
       if (cancelamentos == null) return 'Sem lançamento no período';
@@ -2225,10 +2273,10 @@ async function gerarRelatorioGerencialRegionalPDF(evt) {
     doc.autoTable({ startY: 87, theme: 'grid',
       head: [['Indicador regional', 'Realizado', 'M3', 'M2', 'M1 · meta principal', 'Progresso e limite']],
       body: [
-        ['Vendas novas', `${fInt(totais.vendas)} vendas`, fMeta(metasVendasRegional.mensal_m3), fMeta(metasVendasRegional.mensal_m2), fMeta(metasVendasRegional.mensal_m1), progressoMetaRegional(totais.vendas, [
+        ['Vendas novas', `${fInt(totais.vendas)} vendas`, fMeta(metasVendasRegional.mensal_m3), fMeta(metasVendasRegional.mensal_m2), fMeta(metasVendasRegional.mensal_m1), progressoComMetaPrincipal(totais.vendas, [
           { nome: 'M3', valor: metasVendasRegional.mensal_m3 }, { nome: 'M2', valor: metasVendasRegional.mensal_m2 }, { nome: 'M1', valor: metasVendasRegional.mensal_m1 },
         ])],
-        ['Renovações', `${fInt(totais.renovacoes)} renovações`, fMeta(metasRenovacaoRegional.meta_m3), fMeta(metasRenovacaoRegional.meta_m2), fMeta(metasRenovacaoRegional.meta_m1), progressoMetaRegional(totais.renovacoes, [
+        ['Renovações', `${fInt(totais.renovacoes)} renovações`, fMeta(metasRenovacaoRegional.meta_m3), fMeta(metasRenovacaoRegional.meta_m2), fMeta(metasRenovacaoRegional.meta_m1), progressoComMetaPrincipal(totais.renovacoes, [
           { nome: 'M3', valor: metasRenovacaoRegional.meta_m3 }, { nome: 'M2', valor: metasRenovacaoRegional.meta_m2 }, { nome: 'M1', valor: metasRenovacaoRegional.meta_m1 },
         ])],
         ['Cancelamentos', cancelamentos == null ? 'Sem lançamento' : `${fInt(cancelamentos)} registrados`, fMeta(metasCancelamento.cancelamentos_m3), fMeta(metasCancelamento.cancelamentos_m2), fMeta(metasCancelamento.cancelamentos_m1), leituraCancelamentos()],
@@ -2242,13 +2290,16 @@ async function gerarRelatorioGerencialRegionalPDF(evt) {
     const vendasOrigemEquipeExibidas = vendedores.reduce((total, item) => total + Number(item.vendasOrigemForaFilial || 0), 0);
     const diferencaVendasEscopo = vendasIndividuaisExibidas - totais.vendas;
     const diferencaValorEscopo = valorIndividualExibido - totais.valor;
-    const pluralOrigem = vendasOrigemEquipeExibidas === 1;
+    const origemUmaVenda = vendasOrigemEquipeExibidas === 1;
     const notaOrigem = vendasOrigemEquipeExibidas > 0
-      ? `${fInt(vendasOrigemEquipeExibidas)} ${pluralOrigem ? 'vendas originadas nesta filial e destinadas a outra filial aparecem' : 'venda originada nesta filial e destinada a outra filial aparece'} no resultado individual, mas ${pluralOrigem ? 'não entram' : 'não entra'} na meta regional.`
-      : 'Vendas originadas nesta filial e destinadas a outra filial podem aparecer no resultado individual sem entrar na meta regional.';
-    const quantidadeComSinal = quantidade => `${quantidade > 0 ? '+' : ''}${fInt(quantidade)} ${Math.abs(quantidade) === 1 ? 'venda' : 'vendas'}`;
-    const sinalValorEscopo = diferencaValorEscopo > 0 ? '+' : diferencaValorEscopo < 0 ? '-' : '';
-    const textoEscopo = `Meta regional: ${fInt(totais.vendas)} vendas · ${fMoney(totais.valor)}. Soma dos vendedores listados: ${fInt(vendasIndividuaisExibidas)} vendas · ${fMoney(valorIndividualExibido)} (diferença ${quantidadeComSinal(diferencaVendasEscopo)} · ${sinalValorEscopo}${fMoney(Math.abs(diferencaValorEscopo))}). ${notaOrigem}`;
+      ? `${fInt(vendasOrigemEquipeExibidas)} ${origemUmaVenda ? 'venda originada nesta filial e destinada a outra filial aparece' : 'vendas originadas nesta filial e destinadas a outra filial aparecem'} no resultado individual, mas ${origemUmaVenda ? 'não entra' : 'não entram'} na meta regional.`
+      : 'Diferenças podem vir de vendas sem atribuição individual ou de vendas destinadas a outra filial; confira a origem antes de interpretar o total.';
+    const direcaoQuantidadeEscopo = diferencaVendasEscopo > 0 ? 'acima' : 'abaixo';
+    const direcaoValorEscopo = diferencaValorEscopo > 0 ? 'acima' : 'abaixo';
+    const totaisConciliados = diferencaVendasEscopo === 0 && Math.abs(diferencaValorEscopo) < 0.02;
+    const textoEscopo = totaisConciliados
+      ? `Totais conciliados: regional e soma dos vendedores listados registram ${fInt(totais.vendas)} vendas · ${fMoney(totais.valor)}.`
+      : `Conferir diferença: regional ${fInt(totais.vendas)} vendas · ${fMoney(totais.valor)}; soma individual ${fInt(vendasIndividuaisExibidas)} · ${fMoney(valorIndividualExibido)}. Individual ${fInt(Math.abs(diferencaVendasEscopo))} ${Math.abs(diferencaVendasEscopo) === 1 ? 'venda' : 'vendas'} ${direcaoQuantidadeEscopo} e ${fMoney(Math.abs(diferencaValorEscopo))} ${direcaoValorEscopo} do total regional. ${notaOrigem}`;
     doc.setFont('helvetica', 'normal'); doc.setFontSize(6.2); doc.setTextColor(...azul);
     const linhasEscopo = doc.splitTextToSize(textoEscopo, 260);
     const yEscopo = doc.lastAutoTable.finalY + 3;
@@ -2257,76 +2308,85 @@ async function gerarRelatorioGerencialRegionalPDF(evt) {
     doc.setFillColor(...ciano); doc.rect(14, yEscopo, 1.4, alturaEscopo, 'F');
     doc.text(linhasEscopo, 18, yEscopo + 4.2);
     let y = yEscopo + alturaEscopo + 5;
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...azul); doc.text('Leitura do período', 14, y);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...azul); doc.text('Pontos de atenção e ações sugeridas', 14, y);
     y += 3;
     const leiturasGerenciais = [];
     const metaM1VendasRegional = Number(metasVendasRegional.mensal_m1 || 0);
     if (metaM1VendasRegional > 0 && totais.vendas < metaM1VendasRegional) {
       const faltamM1 = metaM1VendasRegional - totais.vendas;
-      leiturasGerenciais.push(['Meta regional de vendas', `${fInt(totais.vendas)} de ${fInt(metaM1VendasRegional)} (${Math.round(totais.vendas / metaM1VendasRegional * 100)}%); faltam ${fInt(faltamM1)} para M1.`, fechado
-        ? `Registrar a diferença no fechamento e definir a prioridade para o próximo mês.`
-        : `Acompanhar as ${fInt(faltamM1)} vendas restantes e revisar o ritmo antes do fechamento.`]);
+      const leituraRitmo = ritmoRegional?.disponivel
+        ? `${fInt(totais.vendas)} vendas até ${corteAtualLabel}; esperado ~${fInt(Math.round(ritmoRegional.esperado))} neste ponto (${totais.vendas - ritmoRegional.esperado >= 0 ? '+' : ''}${fInt(Math.round(totais.vendas - ritmoRegional.esperado))} vs ritmo). Faltam ${fInt(faltamM1)} para M1${ritmoRegional.restante != null ? ` · ${formatoUmaCasa(ritmoRegional.restante)} por dia escalado restante` : ''}.`
+        : `${fInt(totais.vendas)} de ${fInt(metaM1VendasRegional)}; faltam ${fInt(faltamM1)} para M1. Ritmo por jornada indisponível.`;
+      const focoRitmo = ritmoRegional?.disponivel
+        ? ritmoRegional.restante == null
+          ? 'Não há dias escalados restantes no calendário; revisar a escala e planejar a recuperação da diferença.'
+          : ritmoRegional.esperado - totais.vendas >= 1
+            ? `Priorizar o acompanhamento da equipe: ${formatoUmaCasa(ritmoRegional.restante)} vendas por dia escalado para buscar M1.`
+            : 'Manter o ritmo atual e revisar o resultado na próxima atualização.'
+        : escalaGerencial.error
+          ? 'Não há escala definitiva consultável; salve e vincule a escala para calcular o ritmo por jornada.'
+          : equipeSemJornada.length
+            ? `Vincule os colaboradores à escala definitiva; faltam: ${equipeSemJornada.slice(0, 3).map(item => item.nome).join(', ')}.`
+            : 'A escala definitiva não tem dias de trabalho T/V suficientes para estimar o ritmo; revise as marcações.';
+      leiturasGerenciais.push(['Ritmo da meta M1 regional', leituraRitmo, focoRitmo]);
+    } else if (metaM1VendasRegional > 0 && totais.vendas >= metaM1VendasRegional) {
+      leiturasGerenciais.push(['Meta M1 regional', `${fInt(totais.vendas)} vendas para meta de ${fInt(metaM1VendasRegional)}; M1 atingida.`, fechado ? 'Registrar o resultado consolidado.' : 'Validar o fechamento e preservar a qualidade dos registros.']);
+    } else {
+      leiturasGerenciais.push(['Meta M1 regional', 'Meta principal não cadastrada para este período.', 'Cadastrar a meta M1 para habilitar o cálculo de ritmo e distância.']);
     }
     const metaM1RenovRegional = Number(metasRenovacaoRegional.meta_m1 || 0);
     if (metaM1RenovRegional > 0 && totais.renovacoes < metaM1RenovRegional) {
       leiturasGerenciais.push(['Meta regional de renovações', `${progressoMetaRegional(totais.renovacoes, [
         { nome: 'M3', valor: metasRenovacaoRegional.meta_m3 }, { nome: 'M2', valor: metasRenovacaoRegional.meta_m2 }, { nome: 'M1', valor: metasRenovacaoRegional.meta_m1 },
       ])}; faltam ${fInt(metaM1RenovRegional - totais.renovacoes)} para M1.`, fechado
-        ? 'Usar o resultado no planejamento da carteira de renovações do próximo mês.'
-        : 'Priorizar a carteira de renovações e acompanhar o avanço até M1.']);
+        ? 'Identificar quais segmentos da carteira reduziram as renovações e planejar o próximo ciclo.'
+        : 'Revisar a carteira elegível e acompanhar as renovações lançadas até o fechamento.']);
     }
     if (cancelamentos != null) {
       const leitura = leituraCancelamentos();
       const limiteM1 = Number(metasCancelamento.cancelamentos_m1 || 0);
       if (limiteM1 > 0 && cancelamentos > limiteM1) {
         leiturasGerenciais.push(['Limite de cancelamentos', `${fInt(cancelamentos)} registrados; ${fInt(cancelamentos - limiteM1)} acima do limite M1.`, fechado
-          ? 'Conferir os registros e usar os motivos recorrentes para definir ações preventivas.'
-          : 'Validar os registros do período e acompanhar os motivos mais frequentes.']);
-      } else if (limiteM1 > 0) {
-        leiturasGerenciais.push(['Limite de cancelamentos', `${fInt(cancelamentos)} registrados. ${leitura}.`, 'Manter o acompanhamento e preservar o limite M1.']);
-      } else {
-        leiturasGerenciais.push(['Limite de cancelamentos', leitura, 'Cadastrar os limites M3, M2 e M1 para habilitar esta leitura.']);
+          ? 'Verificar os motivos recorrentes e definir ações preventivas.'
+          : 'Conferir lançamentos e investigar os principais motivos antes do fechamento.']);
+      } else if (!(Number(metasCancelamento.cancelamentos_m1) > 0)) {
+        leiturasGerenciais.push(['Limite de cancelamentos', leitura, 'Cadastrar o limite M1 para identificar desvios com clareza.']);
       }
     }
-    if (quedas.length || altas.length) {
-      const textoTendencia = [
-        quedas.length ? `Quedas: ${quedas.slice(0, 3).map(item => `${item.nome} ${variacao(item.vendas, item.anterior.vendas)}`).join(', ')}` : '',
-        altas.length ? `Altas: ${altas.slice(0, 2).map(item => `${item.nome} ${variacao(item.vendas, item.anterior.vendas)}`).join(', ')}` : '',
-      ].filter(Boolean).join(' · ');
-      const nomesQueda = quedas.slice(0, 2).map(item => item.nome);
-      const nomesAlta = altas.slice(0, 2).map(item => item.nome);
-      const focoTendencia = quedas.length
-        ? `Conversar com ${nomesQueda.join(' e ')} sobre a queda${altas.length ? `; compartilhar práticas de ${nomesAlta.join(' e ')}` : ''}.`
-        : `Reconhecer ${nomesAlta.join(' e ')} e identificar o que pode ser replicado.`;
-      leiturasGerenciais.push(['Variação individual de vendas', textoTendencia, focoTendencia]);
+    if (diferencaVendasEscopo !== 0 || Math.abs(diferencaValorEscopo) >= 0.02) {
+      leiturasGerenciais.push(['Conciliação regional e individual', `Diferença de ${fInt(Math.abs(diferencaVendasEscopo))} vendas e ${fMoney(Math.abs(diferencaValorEscopo))}; a tabela acima mostra se a soma individual está acima ou abaixo.`, 'Conferir vendas recebidas, origem/destino da filial e registros sem vendedor antes de avaliar o desempenho.']);
     }
-    const semMetaIndividual = vendedores.filter(item => item.tipo === 'interno' && !(Number(item.metasVendas.m1) > 0));
-    const focosIndividuais = vendedores.filter(item => item.tipo === 'interno')
-      .map(item => {
-        const etapas = [
-          { nome: 'M3', valor: Number(item.metasVendas.m3 || 0) },
-          { nome: 'M2', valor: Number(item.metasVendas.m2 || 0) },
-          { nome: 'M1', valor: Number(item.metasVendas.m1 || 0) },
-        ].filter(etapa => etapa.valor > 0);
-        const alvo = fechado ? etapas.find(etapa => etapa.nome === 'M1') : etapas.find(etapa => item.vendas < etapa.valor);
-        return { ...item, alvo: alvo?.valor || 0, etapa: alvo?.nome, falta: Math.max(0, (alvo?.valor || 0) - item.vendas), pct: alvo?.valor > 0 ? item.vendas / alvo.valor : 1 };
-      }).filter(item => item.alvo > 0 && item.falta > 0)
-      .sort((a, b) => a.pct - b.pct || b.falta - a.falta).slice(0, 3);
-    if (focosIndividuais.length || semMetaIndividual.length) {
-      const sinaisMeta = [
-        focosIndividuais.map(item => `${item.nome}: ${item.etapa} ${fInt(item.vendas)}/${fInt(item.alvo)}; faltam ${fInt(item.falta)}`).join(' · '),
-        semMetaIndividual.length ? `${semMetaIndividual.length} sem M1 individual: ${semMetaIndividual.slice(0, 4).map(item => item.nome).join(', ')}${semMetaIndividual.length > 4 ? ' e outros' : ''}` : '',
+    const vendedoresAbaixoRitmoM1 = mesVigente && !fechado
+      ? vendedores.filter(item => item.jornada && Number(item.metasVendas.m1) > 0 && item.jornada.diasTotais > 0
+        && Number(item.vendas) < Number(item.metasVendas.m1) * item.jornada.diasDecorridos / item.jornada.diasTotais - 1)
+        .map(item => ({ ...item, esperado: Number(item.metasVendas.m1) * item.jornada.diasDecorridos / item.jornada.diasTotais,
+          falta: Math.max(0, Number(item.metasVendas.m1) - Number(item.vendas)),
+          porDia: item.jornada.diasRestantes > 0 ? Math.max(0, Number(item.metasVendas.m1) - Number(item.vendas)) / item.jornada.diasRestantes : null }))
+        .sort((a, b) => (a.vendas - a.esperado) - (b.vendas - b.esperado)).slice(0, 3)
+      : [];
+    const semMetaIndividual = vendedores.filter(item => !(Number(item.metasVendas.m1) > 0));
+    if (vendedoresAbaixoRitmoM1.length || quedas.length || altas.length || semMetaIndividual.length) {
+      const evidenciasIndividuais = [
+        vendedoresAbaixoRitmoM1.length
+          ? `Abaixo do ritmo M1: ${vendedoresAbaixoRitmoM1.map(item => `${item.nome} ${fInt(item.vendas)} vs ~${fInt(Math.round(item.esperado))}; faltam ${fInt(item.falta)}${item.porDia != null ? ` · ${formatoUmaCasa(item.porDia)}/dia escalado` : ''}`).join(' · ')}` : '',
+        quedas.length
+          ? `Queda vs período anterior: ${quedas.slice(0, 2).map(item => `${item.nome} ${item.vendas} vs ${item.anterior.vendas} (${variacao(item.vendas, item.anterior.vendas)})`).join(' · ')}` : '',
+        altas.length
+          ? `Alta vs período anterior: ${altas.slice(0, 2).map(item => `${item.nome} ${item.vendas} vs ${item.anterior.vendas} (${variacao(item.vendas, item.anterior.vendas)})`).join(' · ')}` : '',
+        semMetaIndividual.length
+          ? `Sem meta M1: ${semMetaIndividual.slice(0, 3).map(item => item.nome).join(', ')}${semMetaIndividual.length > 3 ? ' e outros' : ''}` : '',
       ].filter(Boolean).join(' · ');
-      const primeiroFocoIndividual = focosIndividuais[0];
-      leiturasGerenciais.push(['Metas individuais de vendas', sinaisMeta, semMetaIndividual.length
-        ? `Cadastrar as metas M1 de ${semMetaIndividual.slice(0, 2).map(item => item.nome).join(' e ')} e revisar o avanço.`
-        : fechado ? `Revisar com ${primeiroFocoIndividual?.nome || 'a equipe'} o que impediu o alcance da etapa individual.`
-          : `Acompanhar ${primeiroFocoIndividual?.nome || 'a equipe'} primeiro; faltam ${fInt(primeiroFocoIndividual?.falta || 0)} para ${primeiroFocoIndividual?.etapa || 'a próxima etapa'}.`]);
+      const acaoIndividual = semMetaIndividual.length
+        ? 'Cadastrar as metas ausentes; validar contexto dos desvios e reconhecer resultados em alta.'
+        : vendedoresAbaixoRitmoM1.length || quedas.length
+          ? 'Validar contexto, escala e carteira das pessoas sinalizadas; identificar práticas replicáveis nas altas.'
+          : 'Reconhecer os resultados em alta e identificar práticas que possam ser replicadas.';
+      leiturasGerenciais.push(['Acompanhamento individual', evidenciasIndividuais, acaoIndividual]);
     }
     if (!leiturasGerenciais.length) {
-      leiturasGerenciais.push(['Sem alertas automáticos', 'Não há queda relevante ou meta principal pendente com os critérios deste relatório.', 'Use os resultados por vendedor para definir o foco da próxima conversa.']);
+      leiturasGerenciais.push(['Sem desvios relevantes identificados', 'Não há alerta de ritmo, conciliação, cancelamentos acima do limite ou queda relevante pelos critérios do relatório.', 'Manter o acompanhamento e revisar novamente na próxima atualização.']);
     }
-    doc.autoTable({ startY: y, theme: 'grid', head: [['Indicador', 'Sinal observado', 'Foco sugerido']],
+    doc.autoTable({ startY: y, theme: 'grid', head: [['Ponto de atenção', 'Evidência nos dados', 'Próxima ação sugerida']],
       body: leiturasGerenciais,
       margin: { left: 14, right: 14 }, styles: { fontSize: 6.5, cellPadding: 2.2, textColor: tinta, overflow: 'linebreak', valign: 'top' },
       headStyles: { fillColor: [37, 54, 71], textColor: [255, 255, 255] },
@@ -2334,7 +2394,7 @@ async function gerarRelatorioGerencialRegionalPDF(evt) {
     });
     doc.setFont('helvetica', 'normal'); doc.setFontSize(6); doc.setTextColor(...muted);
     const rodapeComparacao = comparaMesmoTrecho
-      ? `Vendas do período atual até o dia ${diaCorte} comparam-se às de ${nomeMesAnterior} até o dia ${diaCorteComparacao} (limitado aos dias disponíveis no mês). Renovações e Opa são mensais e não são comparados antes do fechamento.`
+      ? `Vendas até ${corteAtualLabel} comparam-se a ${nomeMesAnterior} até ${corteAnteriorLabel}. Renovações e Opa só são comparados após o fechamento.`
       : comparativoFechado ? `${nomeMes} compara com ${nomeMesAnterior}, ambos fechados.`
       : 'Sem comparação fechada disponível para o período selecionado. As metas registradas permanecem separadas do realizado.';
     doc.text(rodapeComparacao, 14, 201);
@@ -2461,7 +2521,7 @@ async function gerarRelatorioGerencialRegionalPDF(evt) {
         const variacaoAtual = serieComPontos[index].delta;
         const delta = item.valores.length < 2 || valoresLabel[0] === '—' || valoresLabel[1] === '—'
           ? 'sem base' : variacaoAtual === 0 ? 'estável' : `${variacaoAtual > 0 ? '+' : ''}${fInt(variacaoAtual)}`;
-        const textoLegenda = `${item.vendedor.nome} · ${valoresLabel.join(' → ')} · ${delta}`;
+        const textoLegenda = `${item.vendedor.nome} · ${valoresLabel.join(' para ')} · ${delta}`;
         doc.setFont('helvetica', 'normal'); doc.setFontSize(5.7); doc.setTextColor(...tinta);
         doc.text(doc.splitTextToSize(textoLegenda, largura - 18).slice(0, 1), x + 13, yItem);
       });
@@ -2476,24 +2536,44 @@ async function gerarRelatorioGerencialRegionalPDF(evt) {
     const notaGrafico = [
       mesesComparacao.length < 2
         ? 'Há apenas um mês disponível; a evolução será comparável quando houver histórico anterior.'
-        : `Os pontos mostram os valores de cada mês e a legenda resume a variação. Cada grupo tem escala própria. ${comparaMesmoTrecho ? 'Na prévia, os meses usam o mesmo dia de corte. ' : ''}* período não consolidado; — sem histórico individual.`,
+        : `Os pontos mostram os valores de cada mês e a legenda resume a variação. Cada grupo tem escala própria. ${comparaMesmoTrecho ? 'Na prévia, os meses usam o mesmo dia de corte. ' : ''}* mês não consolidado; — sem histórico individual.`,
       vendedores.some(item => item.tipo === 'interno' && selecionarVendedoresEvolucao('interno').length < vendedores.filter(v => v.tipo === 'interno').length)
         || vendedores.some(item => item.tipo === 'externo' && selecionarVendedoresEvolucao('externo').length < vendedores.filter(v => v.tipo === 'externo').length)
         ? 'O gráfico destaca até 6 maiores variações por grupo; a equipe completa aparece nas tabelas abaixo.' : '',
     ].filter(Boolean).join(' ');
     doc.setFont('helvetica', 'normal'); doc.setFontSize(5.8); doc.setTextColor(...muted);
     doc.text(doc.splitTextToSize(notaGrafico, 269), 14, 188);
+    if (ritmoRegional) {
+      doc.setFontSize(5.5);
+      doc.text(ritmoRegional.disponivel
+        ? 'Ritmo estimado proporcionalmente aos dias T/V da escala definitiva; a escala prevê jornada, mas não confirma presença.'
+        : 'Ritmo M1 não calculado: é preciso salvar a escala definitiva e vincular todo o quadro participante do ranking.', 14, 194);
+    }
 
     doc.addPage();
     desenharCabecalho('Resultados por vendedor', `${nomeMes} de ${periodo.ano} · ${resumoComparacao}`);
     doc.setFont('helvetica', 'normal'); doc.setFontSize(6.2); doc.setTextColor(...muted);
-    doc.text('Posição dentro de cada grupo, ordenada por vendas e, em caso de empate, por valor vendido.', 14, 43);
+    doc.text(`${fechado ? 'Classificação final' : 'Classificação provisória até o corte'} dentro de cada grupo, ordenada por vendas e, em caso de empate, por valor vendido.`, 14, 43);
     const dadosTabela = lista => [...lista]
       .sort((a, b) => Number(b.vendas || 0) - Number(a.vendas || 0)
         || Number(b.valor || 0) - Number(a.valor || 0)
         || String(a.nome).localeCompare(String(b.nome), 'pt-BR'))
       .map((item, index) => {
-      const metaV = progressoMeta(item.vendas, item.metasVendas, item.tipo);
+      const etapasVenda = item.tipo === 'externo'
+        ? [{ nome: 'Meta', valor: Number(item.metasVendas.m1 || 0) }]
+        : [
+          { nome: 'M3', valor: Number(item.metasVendas.m3 || 0) },
+          { nome: 'M2', valor: Number(item.metasVendas.m2 || 0) },
+          { nome: 'M1', valor: Number(item.metasVendas.m1 || 0) },
+        ];
+      const etapasConfiguradas = etapasVenda.filter(etapa => etapa.valor > 0);
+      const etapaAtual = etapasConfiguradas.find(etapa => item.vendas < etapa.valor) || etapasConfiguradas[etapasConfiguradas.length - 1];
+      const m1Individual = Number(item.metasVendas.m1 || 0);
+      const ritmoM1 = !fechado && m1Individual > item.vendas && item.jornada?.diasRestantes > 0
+        ? `${formatoUmaCasa((m1Individual - item.vendas) / item.jornada.diasRestantes)}/dia escalado` : '';
+      const metaV = !etapaAtual
+        ? 'Meta não cadastrada'
+        : `${etapaAtual.nome} ${fInt(item.vendas)}/${fInt(etapaAtual.valor)} · ${m1Individual > 0 ? `M1 ${fInt(item.vendas)}/${fInt(m1Individual)}${ritmoM1 ? ` · ${ritmoM1}` : ''}` : 'M1 não cadastrada'}`;
       const metaR = item.tipo !== 'interno' ? '—' : progressoMeta(item.renovacoes, item.metasRenov);
       const deltaVenda = modoComparacao && item.anterior ? variacao(item.vendas, item.anterior.vendas) : '—';
       const deltaValor = modoComparacao && item.anterior
@@ -2506,7 +2586,7 @@ async function gerarRelatorioGerencialRegionalPDF(evt) {
       if (!lista.length) return;
       if (y > 150) { doc.addPage(); desenharCabecalho(titulo, `${nomeMes} de ${periodo.ano} · continuação do relatório regional`); y = 47; }
       doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...azul); doc.text(titulo, 14, y);
-      doc.autoTable({ startY: y + 3, theme: 'striped', head: [['Pos.', 'Vendedor', 'Vendas mês', 'Mês anterior', 'Variação', 'Valor vendido', 'Var. valor', 'Meta de vendas · etapa', comparativoFechado ? 'Renovações · var.' : 'Renovações', 'Meta de renovação · etapa', 'Ticket médio']],
+      doc.autoTable({ startY: y + 3, theme: 'striped', head: [['Pos.', 'Vendedor', 'Vendas mês', 'Mês anterior', 'Variação', 'Valor vendido', 'Var. valor', 'Etapa · M1 e ritmo', comparativoFechado ? 'Renovações · var.' : 'Renovações', 'Meta de renovação · etapa', 'Ticket médio']],
       body: dadosTabela(lista), margin: { left: 14, right: 14, top: 43, bottom: 14 },
         styles: { fontSize: 6.8, cellPadding: 2.2, textColor: tinta, overflow: 'linebreak', valign: 'middle' },
         headStyles: { fillColor: azul, textColor: [255, 255, 255], fontSize: 6.4 }, alternateRowStyles: { fillColor: fundo },
