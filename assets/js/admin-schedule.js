@@ -1174,7 +1174,10 @@
       const requestedTarget = Math.max(1, Math.min(opaTeam.length, Math.round(base * demandTrend)));
       // 5x2 requires each internal collaborator to take a weekday off in addition to Sunday.
       // Keep generating with the largest feasible target and explain any staffing shortfall.
-      const target = opaTeam.length > 1 ? Math.min(requestedTarget, opaTeam.length - 1) : requestedTarget;
+      // Reserve at least one weekly rest day for each internal. With a single
+      // internal, zero OPA coverage on that rest day is unavoidable, but the
+      // schedule should still be generated and clearly flagged for review.
+      const target = Math.min(requestedTarget, Math.max(0, opaTeam.length - 1));
       if (target < requestedTarget) reducedCoverageWarnings.push(`${['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][dow]}: histórico sugere ${requestedTarget}, equipe permite ${target}`);
       targetByWeekday[dow] = target;
       targetSummary.push(`${['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][dow]}: ${target} no OPA · até ${opaTeam.length - target} folga(s)`);
@@ -1248,11 +1251,14 @@
       for (const index of peopleOrder) {
         const constrained = internalIndices.has(index);
         let offDay = chooseDay(index, constrained);
-        if (!offDay && constrained) offDay = chooseDay(index, false, true);
+        // If the desired OPA coverage or Saturday rotation cannot be satisfied,
+        // relax those preferences and produce the best valid draft possible.
+        if (!offDay) offDay = chooseDay(index, false, true);
         if (!offDay) {
           const weekCoveredByLeave = days.every(day => ['FA', 'FO'].includes(schedule.people[index].days[day - 1]));
           if (weekCoveredByLeave) continue;
-          throw new Error(`Não é possível montar o 5x2 desta semana mantendo a cobertura prevista do OPA. Revise a quantidade de vendedores internos ou o mínimo de cobertura.`);
+          reducedCoverageWarnings.push(`${schedule.people[index].name}: não foi possível encaixar a folga nesta semana sem mexer em férias/feriados`);
+          continue;
         }
         schedule.people[index].days[offDay - 1] = 'F';
         weekdayLoad.set(offDay, (weekdayLoad.get(offDay) || 0) + 1);
