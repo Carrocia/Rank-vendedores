@@ -52,6 +52,21 @@ drop policy if exists site_erros_monitoramento_owner_delete on public.site_erros
 create policy site_erros_monitoramento_owner_delete on public.site_erros_monitoramento
   for delete to authenticated using (private.admin_e_dono_observabilidade());
 
+create table if not exists public.site_acessos_monitoramento (
+  id bigint generated always as identity primary key,
+  session_id uuid not null,
+  tipo text not null check (tipo in ('rank_view', 'admin_login')),
+  pagina text not null default '/',
+  ocorrido_em timestamptz not null default now()
+);
+create index if not exists site_acessos_monitoramento_ocorrido_idx
+  on public.site_acessos_monitoramento (ocorrido_em desc);
+create index if not exists site_acessos_monitoramento_session_ocorrido_idx
+  on public.site_acessos_monitoramento (session_id, ocorrido_em desc);
+alter table public.site_acessos_monitoramento enable row level security;
+revoke all on public.site_acessos_monitoramento from public, anon, authenticated;
+revoke all on sequence public.site_acessos_monitoramento_id_seq from public, anon, authenticated;
+
 create or replace function public.registrar_sessao_monitoramento(
   p_session_id uuid, p_tipo text, p_pagina text
 )
@@ -113,6 +128,36 @@ $function$;
 revoke all on function public.registrar_erro_monitoramento(uuid, text, text, text, text, integer, text) from public;
 grant execute on function public.registrar_erro_monitoramento(uuid, text, text, text, text, integer, text) to anon, authenticated;
 
+create or replace function public.registrar_acesso_monitoramento(
+  p_session_id uuid, p_tipo text, p_pagina text
+)
+returns boolean
+language plpgsql security definer set search_path = ''
+as $function$
+begin
+  if p_session_id is null or p_tipo not in ('rank_view', 'admin_login') then return false; end if;
+  if p_tipo = 'admin_login' and not exists (
+    select 1 from public.admin_usuarios a
+    where a.user_id = auth.uid() and a.ativo is true
+  ) then
+    return false;
+  end if;
+  if p_tipo = 'rank_view' and (
+    select count(*) from public.site_acessos_monitoramento a
+    where a.session_id = p_session_id and a.tipo = 'rank_view'
+      and a.ocorrido_em > now() - interval '1 hour'
+  ) >= 120 then
+    return false;
+  end if;
+  insert into public.site_acessos_monitoramento (session_id, tipo, pagina, ocorrido_em)
+  values (p_session_id, p_tipo, left(coalesce(p_pagina, '/'), 180), now());
+  delete from public.site_acessos_monitoramento where ocorrido_em < now() - interval '90 days';
+  return true;
+end;
+$function$;
+revoke all on function public.registrar_acesso_monitoramento(uuid, text, text) from public;
+grant execute on function public.registrar_acesso_monitoramento(uuid, text, text) to anon, authenticated;
+
 create or replace function public.obter_metricas_observabilidade()
 returns jsonb
 language plpgsql stable security definer set search_path = ''
@@ -126,6 +171,13 @@ declare
   v_sessoes_publicas bigint;
   v_sessoes_admin bigint;
   v_erros_recentes jsonb;
+  v_visitas_ranking_24h bigint;
+  v_visitas_ranking_7d bigint;
+  v_visitas_ranking_30d bigint;
+  v_logins_admin_24h bigint;
+  v_logins_admin_7d bigint;
+  v_logins_admin_30d bigint;
+  v_acessos_recentes jsonb;
 begin
   if not private.admin_e_dono_observabilidade() then
     raise exception 'Acesso exclusivo da conta proprietária';
@@ -162,6 +214,22 @@ begin
       from public.site_erros_monitoramento e order by e.ocorrido_em desc limit 50
     ) recentes;
 
+  select count(*) filter (where a.tipo = 'rank_view' and a.ocorrido_em >= now() - interval '24 hours'),
+         count(*) filter (where a.tipo = 'rank_view' and a.ocorrido_em >= now() - interval '7 days'),
+         count(*) filter (where a.tipo = 'rank_view' and a.ocorrido_em >= now() - interval '30 days'),
+         count(*) filter (where a.tipo = 'admin_login' and a.ocorrido_em >= now() - interval '24 hours'),
+         count(*) filter (where a.tipo = 'admin_login' and a.ocorrido_em >= now() - interval '7 days'),
+         count(*) filter (where a.tipo = 'admin_login' and a.ocorrido_em >= now() - interval '30 days')
+    into v_visitas_ranking_24h, v_visitas_ranking_7d, v_visitas_ranking_30d,
+         v_logins_admin_24h, v_logins_admin_7d, v_logins_admin_30d
+    from public.site_acessos_monitoramento a;
+  select coalesce(jsonb_agg(to_jsonb(recentes)), '[]'::jsonb) into v_acessos_recentes
+    from (
+      select a.tipo, a.pagina, a.ocorrido_em
+      from public.site_acessos_monitoramento a
+      order by a.ocorrido_em desc limit 50
+    ) recentes;
+
   return jsonb_build_object(
     'sessoes_publicas_ativas', v_sessoes_publicas,
     'sessoes_admin_ativas', v_sessoes_admin,
@@ -170,7 +238,14 @@ begin
     'storage_bytes', v_storage_bytes,
     'erros_24h', v_erros_24h,
     'erros_7d', v_erros_7d,
-    'erros_recentes', v_erros_recentes
+    'erros_recentes', v_erros_recentes,
+    'visitas_ranking_24h', v_visitas_ranking_24h,
+    'visitas_ranking_7d', v_visitas_ranking_7d,
+    'visitas_ranking_30d', v_visitas_ranking_30d,
+    'logins_admin_24h', v_logins_admin_24h,
+    'logins_admin_7d', v_logins_admin_7d,
+    'logins_admin_30d', v_logins_admin_30d,
+    'acessos_recentes', v_acessos_recentes
   );
 end;
 $function$;

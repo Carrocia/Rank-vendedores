@@ -120,6 +120,17 @@
     }
   }
 
+  async function recordAccess(type) {
+    if (!window._supabase) return;
+    try {
+      await window._supabase.rpc('registrar_acesso_monitoramento', {
+        p_session_id: sessionId(), p_tipo: type, p_pagina: pagePath(),
+      });
+    } catch (_) {
+      // O histórico de acesso é complementar e não bloqueia a navegação nem o login.
+    }
+  }
+
   function setOwnerAccess(session) {
     const owner = session?.user?.id === OWNER_ID;
     window.OBSERVABILITY_OWNER_ACTIVE = owner;
@@ -175,6 +186,25 @@
     });
   }
 
+  function renderAccesses(rows) {
+    const tbody = document.getElementById('obs-acessos-tbody');
+    if (!tbody) return;
+    tbody.replaceChildren();
+    if (!rows?.length) {
+      const row = tbody.insertRow();
+      const cell = row.insertCell(); cell.colSpan = 3; cell.className = 'adm-empty-state'; cell.textContent = 'Nenhum acesso registrado nos últimos 90 dias.';
+      return;
+    }
+    rows.forEach(access => {
+      const row = tbody.insertRow();
+      [
+        new Date(access.ocorrido_em).toLocaleString('pt-BR'),
+        access.tipo === 'admin_login' ? 'Login administrativo' : 'Visualização do ranking',
+        access.pagina || '/',
+      ].forEach(value => { row.insertCell().textContent = String(value); });
+    });
+  }
+
   async function loadDashboard() {
     if (!window.OBSERVABILITY_OWNER_ACTIVE || !window._supabase) return;
     const status = document.getElementById('obs-status');
@@ -190,6 +220,11 @@
       putText('obs-erros-24h', Number(data.erros_24h || 0).toLocaleString('pt-BR'));
       putText('obs-erros-7d', Number(data.erros_7d || 0).toLocaleString('pt-BR'));
       renderErrors(data.erros_recentes || []);
+      putText('obs-visitas-ranking', Number(data.visitas_ranking_30d || 0).toLocaleString('pt-BR'));
+      putText('obs-visitas-ranking-detalhe', `Últimas 24h: ${Number(data.visitas_ranking_24h || 0).toLocaleString('pt-BR')} · Últimos 7 dias: ${Number(data.visitas_ranking_7d || 0).toLocaleString('pt-BR')}`);
+      putText('obs-logins-admin', Number(data.logins_admin_30d || 0).toLocaleString('pt-BR'));
+      putText('obs-logins-admin-detalhe', `Últimas 24h: ${Number(data.logins_admin_24h || 0).toLocaleString('pt-BR')} · Últimos 7 dias: ${Number(data.logins_admin_7d || 0).toLocaleString('pt-BR')}`);
+      renderAccesses(data.acessos_recentes || []);
       putText('obs-atualizado-em', `Atualizado às ${new Date().toLocaleTimeString('pt-BR')}`);
       if (status) status.textContent = 'Monitoramento ativo. Registros de erro são mantidos por até 90 dias.';
     } catch (error) {
@@ -231,6 +266,7 @@
     });
     bindPanel();
     void heartbeat();
+    void recordAccess('rank_view');
     heartbeatTimer = setInterval(() => { void heartbeat(); }, 60_000);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void heartbeat(); });
     window.addEventListener('pagehide', () => {
@@ -238,6 +274,9 @@
       if (refreshTimer) clearInterval(refreshTimer);
     }, { once: true });
   }
+
+  window.UniObservability = window.UniObservability || {};
+  window.UniObservability.registrarLoginAdmin = () => recordAccess('admin_login');
 
   watchRuntimeErrors();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { void initialize(); }, { once: true });

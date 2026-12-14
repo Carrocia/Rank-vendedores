@@ -211,6 +211,7 @@ async function loginAdmin(email, password) {
     await window._supabase.auth.signOut();
     throw new Error('Usuário sem permissão administrativa para a regional selecionada.');
   }
+  window.UniObservability?.registrarLoginAdmin?.();
   return data;
 }
 

@@ -31,7 +31,7 @@
 <!-- Bibliotecas de exportação (Excel, PDF e imagem): carregadas sob demanda quando o painel ADM abre — ver carregarLibsAdmin() -->
 <link rel="stylesheet" href="assets/css/site.css?v=20261130-plan-mix-v1">
 
-  <link rel="stylesheet" id="adm-styles" href="assets/css/admin.css?v=20261214-observabilidade-v1">
+  <link rel="stylesheet" id="adm-styles" href="assets/css/admin.css?v=20261214-observabilidade-v2">
 <link rel="stylesheet" href="assets/css/modern-redesign.css?v=20261208-product-system-v1">
 
 <!-- ═══════════════════════════════════════════════════════════════
@@ -362,8 +362,8 @@
 
 <script src="assets/js/config-data.js?v=20261109-opa-clean-v2"></script>
   <script src="assets/js/dashboard.js?v=20261208-priority-copy-v2"></script>
-  <script src="assets/js/supabase-admin.js?v=20261117-regional-seller-management-v1"></script>
-  <script src="assets/js/admin-observability.js?v=20261214-v1"></script>
+  <script src="assets/js/supabase-admin.js?v=20261214-access-tracking-v1"></script>
+  <script src="assets/js/admin-observability.js?v=20261214-v2"></script>
   <script src="assets/js/admin-reports.js?v=20261108-split-v2"></script>
   <script src="assets/js/admin-sales.js?v=20261201-meta-m1-table-v1"></script>
   <script src="assets/js/admin-analytics.js?v=20261214-gerencial-ritmo-acoes-v4"></script>
@@ -1962,6 +1962,18 @@
             <article class="obs-health-card"><span>Erros nas últimas 24 horas</span><strong id="obs-erros-24h">—</strong></article>
             <article class="obs-health-card"><span>Erros nos últimos 7 dias</span><strong id="obs-erros-7d">—</strong></article>
             <p class="obs-limit-note">Os acessos são estimativas por sessão de navegador, não pessoas únicas. O tamanho do banco não representa sozinho a cota de cobrança do Supabase.</p>
+          </div>
+          <div class="adm-section-title adm-subsection-title is-plain">Acessos nos últimos 30 dias</div>
+          <div class="obs-metrics-grid obs-access-grid">
+            <article class="obs-metric-card obs-metric-accent"><span class="obs-metric-label">Visualizações do ranking</span><strong id="obs-visitas-ranking">—</strong><small id="obs-visitas-ranking-detalhe">Últimas 24h: — · Últimos 7 dias: —</small></article>
+            <article class="obs-metric-card"><span class="obs-metric-label">Logins administrativos</span><strong id="obs-logins-admin">—</strong><small id="obs-logins-admin-detalhe">Últimas 24h: — · Últimos 7 dias: —</small></article>
+          </div>
+          <div class="adm-section-title adm-subsection-title is-plain">Acessos recentes</div>
+          <div class="adm-table-wrap obs-table-wrap">
+            <table class="adm-table">
+              <thead><tr><th>Data e hora</th><th>Evento</th><th>Página</th></tr></thead>
+              <tbody id="obs-acessos-tbody"><tr><td colspan="3" class="adm-empty-state">Carregando acessos…</td></tr></tbody>
+            </table>
           </div>
           <div class="adm-section-title adm-subsection-title is-plain">Erros registrados</div>
           <div class="adm-table-wrap obs-table-wrap">

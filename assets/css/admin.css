@@ -2134,6 +2134,7 @@ body.adm-modal-open .toast-close { border-radius: 6px; }
 .obs-toolbar { display:flex; align-items:center; justify-content:space-between; gap:16px; margin:18px 0 14px; }
 .obs-toolbar-actions { display:flex; flex-wrap:wrap; gap:8px; }
 .obs-metrics-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
+.obs-access-grid { grid-template-columns:repeat(2,minmax(0,1fr)); margin-bottom:20px; }
 .obs-metric-card, .obs-health-card { min-width:0; padding:18px; border:1px solid var(--adm-border,rgba(255,255,255,.1)); border-radius:16px; background:var(--adm-card,rgba(255,255,255,.035)); }
 .obs-metric-card { display:flex; flex-direction:column; gap:8px; }
 .obs-metric-card.obs-metric-accent { border-color:rgba(33,217,255,.32); background:linear-gradient(145deg,rgba(33,217,255,.1),rgba(255,255,255,.025)); }
