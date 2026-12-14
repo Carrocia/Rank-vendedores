@@ -1271,8 +1271,10 @@ async function gerarRelatorioAnaliticoPDF(evt, opcoes = {}) {
       ].filter(item => item.meta > 0);
     const escalaDados = escalaCarregada.data?.dados || {};
     const pessoasEscala = Array.isArray(escalaDados.people) ? escalaDados.people : [];
-    const matchesPorId = pessoasEscala.filter(person => person.vendedor_id != null && String(person.vendedor_id) === vendedorId);
-    const matchesPorNome = pessoasEscala.filter(person => normalizarNomeParaEscala(person.name) === normalizarNomeParaEscala(vendedor.nome));
+    const matchesPorId = pessoasEscala.filter(person => person.tipo_colaborador !== 'operacional'
+      && person.vendedor_id != null && String(person.vendedor_id) === vendedorId);
+    const matchesPorNome = pessoasEscala.filter(person => person.tipo_colaborador !== 'operacional'
+      && normalizarNomeParaEscala(person.name) === normalizarNomeParaEscala(vendedor.nome));
     const pessoaEscala = matchesPorId.length === 1 ? matchesPorId[0] : matchesPorId.length === 0 && matchesPorNome.length === 1 ? matchesPorNome[0] : null;
     const diasEscala = Array.isArray(pessoaEscala?.days) ? pessoaEscala.days : [];
     const diasTrabalhoEscalados = diasEscala.filter(state => state === 'T' || state === 'V').length;

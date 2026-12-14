@@ -55,6 +55,28 @@
 .adm-schedule-archive-field { min-width:235px; }
 .adm-schedule-month-field label { color:var(--text-muted); font-size:.68rem; font-weight:800; letter-spacing:.04em; text-transform:uppercase; }
 .adm-schedule-month-field input { padding:9px 10px; border:1px solid var(--border); border-radius:8px; background:var(--adm-input-bg,var(--surface)); color:var(--text); font:inherit; font-size:.8rem; }
+.adm-schedule-team-library { margin:0 0 14px; border:1px solid var(--border); border-radius:11px; background:rgba(var(--accent-rgb),.035); }
+.adm-schedule-team-library > summary { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 14px; color:var(--text); cursor:pointer; list-style:none; }
+.adm-schedule-team-library > summary::-webkit-details-marker { display:none; }
+.adm-schedule-team-library > summary::after { content:'＋'; color:var(--accent); font-size:1.05rem; transition:transform .18s ease; }
+.adm-schedule-team-library[open] > summary::after { transform:rotate(45deg); }
+.adm-schedule-team-library > summary > span:first-child { display:grid; gap:3px; }
+.adm-schedule-team-library > summary strong { font-size:.8rem; }
+.adm-schedule-team-library > summary small { color:var(--text-muted); font-size:.7rem; }
+.adm-schedule-team-summary-action { color:var(--accent); font-size:.7rem; font-weight:700; }
+.adm-schedule-team-library-body { padding:0 14px 14px; border-top:1px solid var(--border); }
+.adm-schedule-team-library-body > p { margin:12px 0; color:var(--text-muted); font-size:.73rem; line-height:1.5; }
+.adm-schedule-team-library-body > .adm-schedule-team-status { margin:0 0 10px; font-size:.7rem; }
+.adm-schedule-team-status.is-error { color:var(--danger,#ef7070); }
+.adm-schedule-team-status.is-success { color:var(--success,#42c99a); }
+.adm-schedule-team-fields { display:grid; grid-template-columns:minmax(180px,.75fr) minmax(180px,1fr) minmax(240px,1.5fr); gap:10px; align-items:start; }
+.adm-schedule-team-fields .adm-schedule-month-field { min-width:0; }
+.adm-schedule-team-fields > label > span { color:var(--text-muted); font-size:.68rem; font-weight:800; letter-spacing:.04em; text-transform:uppercase; }
+.adm-schedule-team-fields .adm-schedule-month-field input,.adm-schedule-team-fields .adm-schedule-month-field select { width:100%; }
+.adm-schedule-team-names { display:grid; gap:5px; min-width:0; }
+.adm-schedule-team-names textarea { width:100%; min-height:92px; resize:vertical; padding:9px 10px; border:1px solid var(--border); border-radius:8px; background:var(--adm-input-bg,var(--surface)); color:var(--text); font:inherit; font-size:.78rem; line-height:1.55; }
+.adm-schedule-team-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; margin-top:10px; }
+.adm-schedule-team-actions button:disabled { opacity:.45; cursor:not-allowed; }
 .adm-schedule-head-actions,.adm-schedule-edit-actions,.adm-schedule-editor-tools { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
 .adm-schedule-week-field { display:flex; align-items:center; gap:6px; color:var(--text-muted); font-size:.72rem; font-weight:700; }
 .adm-schedule-week-field select { max-width:130px; padding:7px 8px; border:1px solid var(--border); border-radius:7px; background:var(--adm-input-bg,var(--surface)); color:var(--text); font:inherit; }
@@ -90,6 +112,7 @@
 .adm-schedule-name-cell small { display:block; padding:2px 7px 0; color:var(--text-muted); font-size:.61rem; font-weight:500; }
 .adm-schedule-vendor-link { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:5px; padding:3px 7px 0; color:var(--text-muted); font-size:.6rem; }
 .adm-schedule-vendor-link select { min-width:0; width:100%; padding:3px 5px; border:1px solid var(--border); border-radius:5px; background:var(--adm-input-bg,var(--surface)); color:var(--text); font:inherit; }
+.adm-schedule-operational-badge { min-width:0; overflow:hidden; color:#b9a9f1; font-size:.62rem; font-weight:700; text-overflow:ellipsis; white-space:nowrap; }
 .adm-schedule-remove-person { flex:0 0 25px; width:25px; height:25px; border:1px solid var(--border); border-radius:7px; background:transparent; color:var(--text-muted); font-size:1rem; cursor:pointer; }
 .adm-schedule-remove-person:hover { border-color:var(--danger,#ef7070); color:var(--danger,#ef7070); }
 .adm-schedule-board td.is-weekend,.adm-schedule-board th.is-weekend { background:color-mix(in srgb,var(--surface) 80%,var(--text) 6%); }
@@ -122,6 +145,8 @@
   .adm-schedule-upload-row { grid-template-columns:1fr; }
   .adm-schedule-export-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
   .adm-schedule-upload-row .adm-btn { width:100%; white-space:normal; }
+  .adm-schedule-team-fields { grid-template-columns:1fr; }
+  .adm-schedule-team-summary-action { display:none; }
   .adm-schedule-editor-tools { align-items:flex-start; flex-direction:column; }
   .adm-schedule-board-wrap { max-height:60vh; }
   .adm-schedule-board .adm-schedule-name-cell { width:190px; min-width:190px; max-width:190px; }

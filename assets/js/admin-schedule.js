@@ -13,6 +13,14 @@
   const finalizeButton = $('adm-schedule-finalize');
   const monthInput = $('adm-schedule-month');
   const archiveSelect = $('adm-schedule-archive');
+  const operationalTeamSelect = $('adm-schedule-team-select');
+  const operationalTeamName = $('adm-schedule-team-name');
+  const operationalTeamMembers = $('adm-schedule-team-members');
+  const operationalTeamSave = $('adm-schedule-team-save');
+  const operationalTeamDelete = $('adm-schedule-team-delete');
+  const operationalTeamAdd = $('adm-schedule-team-add');
+  const operationalTeamStatus = $('adm-schedule-team-status');
+  const operationalTeamLibrary = document.querySelector('.adm-schedule-team-library');
   const printButton = $('adm-schedule-preview-print');
   if (!input || !area || !preview || !people || !status || !exportButton || !generalExportButton) return;
 
@@ -23,6 +31,8 @@
   const MONTH_RE = new RegExp(`\\b(${MONTHS.join('|')})\\s+de\\s+(20\\d{2})\\b`, 'i');
   let schedule = null;
   let scheduleVendedores = [];
+  let operationalTeams = [];
+  let operationalTeamsFilialId = '';
   let pdfJsPromise = null;
   let brush = 'T', painting = false, undoStack = [], redoStack = [], previewUrl = '';
   let copiedWeek = null;
@@ -288,8 +298,9 @@
     if (!schedule) return;
     const tipo = schedule.situacao === 'conferida' ? 'escala definitiva' : 'rascunho';
     const label = schedule.id && !schedule.isDirty ? 'salva' : 'com alterações não salvas';
-    const vinculados = schedule.people.filter(person => person.vendedor_id != null).length;
-    $('adm-schedule-count').textContent = `${schedule.people.length} ${schedule.people.length === 1 ? 'colaborador' : 'colaboradores'} · ${vinculados} com vendedor vinculado · ${tipo} ${label}`;
+    const operacionais = schedule.people.filter(person => person.tipo_colaborador === 'operacional').length;
+    const vinculados = schedule.people.filter(person => person.tipo_colaborador !== 'operacional' && person.vendedor_id != null).length;
+    $('adm-schedule-count').textContent = `${schedule.people.length} ${schedule.people.length === 1 ? 'colaborador' : 'colaboradores'} · ${vinculados} vinculados a vendas · ${operacionais} operacionais · ${tipo} ${label}`;
     if (saveButton) saveButton.textContent = schedule.situacao === 'conferida' ? 'Salvar alterações' : 'Salvar rascunho';
     if (finalizeButton) {
       finalizeButton.textContent = schedule.situacao === 'conferida' ? 'Confirmar alterações' : 'Tornar escala definitiva';
@@ -308,6 +319,7 @@
       porNome.set(chave, lista);
     });
     schedule?.people?.forEach(person => {
+      if (person.tipo_colaborador === 'operacional') { person.vendedor_id = null; return; }
       const idExiste = person.vendedor_id != null && scheduleVendedores.some(v => String(v.id) === String(person.vendedor_id));
       if (idExiste) return;
       const matches = porNome.get(normalizeForMatch(person.name || '')) || [];
@@ -319,6 +331,130 @@
     if (typeof loadVendedores !== 'function') { scheduleVendedores = []; return; }
     try { prepararVinculosDeVendedores(await loadVendedores()); }
     catch (error) { console.warn('[escala] não foi possível carregar vendedores para vínculo:', error); scheduleVendedores = []; }
+  }
+
+  function erroCadastroEquipe(error) {
+    const message = String(error?.message || error || '');
+    return /escalas_equipes_operacionais|relation .* does not exist|could not find the table/i.test(message)
+      ? 'O cadastro de equipes operacionais ainda não está disponível no Supabase. Aplique supabase/escalas-equipes-operacionais.sql.'
+      : `Não foi possível acessar as equipes operacionais: ${message}`;
+  }
+
+  function setOperationalTeamStatus(message, kind = '') {
+    if (!operationalTeamStatus) return;
+    operationalTeamStatus.textContent = message;
+    operationalTeamStatus.classList.toggle('is-error', kind === 'error');
+    operationalTeamStatus.classList.toggle('is-success', kind === 'success');
+  }
+
+  function renderOperationalTeams(selectedId = operationalTeamSelect?.value || '') {
+    if (!operationalTeamSelect) return;
+    const placeholder = document.createElement('option');
+    placeholder.value = ''; placeholder.textContent = 'Nova equipe';
+    operationalTeamSelect.replaceChildren(placeholder);
+    operationalTeams.forEach(team => {
+      const option = document.createElement('option');
+      option.value = String(team.id); option.textContent = team.nome;
+      operationalTeamSelect.appendChild(option);
+    });
+    operationalTeamSelect.value = operationalTeams.some(team => String(team.id) === String(selectedId)) ? String(selectedId) : '';
+    const selected = operationalTeams.find(team => String(team.id) === operationalTeamSelect.value);
+    if (selected) {
+      operationalTeamName.value = selected.nome || '';
+      operationalTeamMembers.value = (Array.isArray(selected.colaboradores) ? selected.colaboradores : []).join('\n');
+    } else if (!selectedId) {
+      operationalTeamName.value = '';
+      operationalTeamMembers.value = '';
+    }
+    if (operationalTeamSave) operationalTeamSave.textContent = selected ? 'Atualizar equipe salva' : 'Salvar equipe';
+    if (operationalTeamDelete) operationalTeamDelete.disabled = !selected;
+  }
+
+  async function carregarEquipesOperacionais(selectedId = operationalTeamSelect?.value || '') {
+    const filialId = Number(window.FILIAL_ATUAL_ID);
+    if (!window._supabase || !Number.isInteger(filialId) || filialId <= 0) throw new Error('Filial indisponível para carregar as equipes.');
+    const { data, error } = await window._supabase.from('escalas_equipes_operacionais')
+      .select('id,nome,colaboradores').eq('filial_id', filialId).order('nome');
+    if (error) throw new Error(erroCadastroEquipe(error));
+    if (Number(window.FILIAL_ATUAL_ID) !== filialId) return [];
+    operationalTeams = data || [];
+    operationalTeamsFilialId = String(filialId);
+    renderOperationalTeams(selectedId);
+    setOperationalTeamStatus(`${operationalTeams.length} equipe(s) operacional(is) salvas para esta filial. Nomes usados aqui ficam fora do ranking.`);
+    return operationalTeams;
+  }
+
+  function nomesEquipeOperacional() {
+    const unicos = new Map();
+    String(operationalTeamMembers?.value || '').split(/\r?\n/).map(titleCasePortuguese).filter(Boolean)
+      .forEach(nome => { const chave = normalizeForMatch(nome); if (chave && !unicos.has(chave)) unicos.set(chave, nome); });
+    return [...unicos.values()];
+  }
+
+  async function salvarEquipeOperacional() {
+    const filialId = Number(window.FILIAL_ATUAL_ID);
+    const nome = titleCasePortuguese(operationalTeamName?.value || '');
+    const colaboradores = nomesEquipeOperacional();
+    if (normalize(nome).length < 2) throw new Error('Informe um nome para a equipe operacional.');
+    if (!colaboradores.length) throw new Error('Informe pelo menos um colaborador, com um nome por linha.');
+    const selectedId = operationalTeamSelect?.value || '';
+    const duplicate = operationalTeams.find(team => normalizeForMatch(team.nome) === normalizeForMatch(nome)
+      && String(team.id) !== String(selectedId));
+    if (duplicate) throw new Error('Já existe uma equipe com esse nome. Selecione a equipe salva para editá-la.');
+    const payload = { nome, colaboradores, atualizado_por: (await window._supabase.auth.getUser()).data?.user?.id || null, atualizado_em: new Date().toISOString() };
+    let response;
+    if (selectedId) {
+      response = await window._supabase.from('escalas_equipes_operacionais').update(payload)
+        .eq('filial_id', filialId).eq('id', Number(selectedId)).select('id,nome,colaboradores').single();
+    } else {
+      response = await window._supabase.from('escalas_equipes_operacionais').insert({ ...payload, filial_id: filialId })
+        .select('id,nome,colaboradores').single();
+    }
+    if (response.error) throw new Error(erroCadastroEquipe(response.error));
+    await carregarEquipesOperacionais(response.data.id);
+    setOperationalTeamStatus(`Equipe ${response.data.nome} salva. Os nomes poderão ser reutilizados em outras escalas.`, 'success');
+    return response.data;
+  }
+
+  async function excluirEquipeOperacional() {
+    const selectedId = operationalTeamSelect?.value || '';
+    const team = operationalTeams.find(item => String(item.id) === String(selectedId));
+    if (!team) return;
+    if (!confirm(`Excluir o cadastro reutilizável da equipe “${team.nome}”? As escalas mensais já salvas continuam arquivadas.`)) return;
+    const { error } = await window._supabase.from('escalas_equipes_operacionais')
+      .delete().eq('filial_id', Number(window.FILIAL_ATUAL_ID)).eq('id', Number(selectedId));
+    if (error) throw new Error(erroCadastroEquipe(error));
+    operationalTeams = operationalTeams.filter(item => String(item.id) !== String(selectedId));
+    renderOperationalTeams();
+    setStatus(`Cadastro da equipe ${team.nome} excluído. Escalas mensais anteriores foram preservadas.`, 'success');
+  }
+
+  async function adicionarEquipeOperacionalNaEscala() {
+    const team = operationalTeams.find(item => String(item.id) === String(operationalTeamSelect?.value || ''));
+    if (!team) throw new Error('Salve ou selecione uma equipe operacional antes de adicioná-la à escala.');
+    const colaboradores = Array.isArray(team.colaboradores) ? team.colaboradores.map(titleCasePortuguese).filter(Boolean) : [];
+    if (!colaboradores.length) throw new Error('A equipe salva não tem colaboradores cadastrados. Edite a equipe primeiro.');
+    if (!schedule) {
+      const [year, monthNumber] = (monthInput?.value || '').split('-').map(Number);
+      if (!year || !monthNumber) throw new Error('Selecione o mês da escala.');
+      await carregarVendedoresParaVinculo();
+      schedule = { situacao: 'rascunho', filename: 'Criada do zero', period: { year, month: monthNumber - 1, daysInMonth: new Date(year, monthNumber, 0).getDate() }, people: [] };
+      undoStack = []; redoStack = [];
+    }
+    const days = schedule.period.daysInMonth;
+    const existentes = new Set(schedule.people.filter(person => person.tipo_colaborador === 'operacional'
+      && String(person.equipe_operacional_id) === String(team.id)).map(person => normalizeForMatch(person.name)));
+    const novos = colaboradores.filter(nome => !existentes.has(normalizeForMatch(nome)));
+    if (!novos.length) throw new Error(`${team.nome} já está adicionada à escala deste mês.`);
+    snapshot();
+    novos.forEach(nome => schedule.people.push({
+      name: nome, tipo_colaborador: 'operacional', vendedor_id: null,
+      equipe_operacional_id: Number(team.id), equipe_operacional_nome: team.nome,
+      hours: '', situation: '', days: Array(days).fill(''),
+    }));
+    schedule.isDirty = true;
+    renderPreview();
+    setStatus(`${novos.length} colaborador(es) de ${team.nome} adicionados à escala de ${MONTHS[schedule.period.month]}. Eles não entram no ranking.`, 'success');
   }
 
   function renderPreview() {
@@ -361,20 +497,29 @@
       const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'adm-schedule-remove-person'; remove.dataset.removePerson = String(personIndex); remove.setAttribute('aria-label', `Remover ${person.name || 'colaborador'}`); remove.textContent = '×';
       line.append(dragHandle, nameField, remove); nameCell.appendChild(line);
       const linkLabel = document.createElement('label'); linkLabel.className = 'adm-schedule-vendor-link';
-      const linkCaption = document.createElement('span'); linkCaption.textContent = 'Vincular ao vendedor';
-      const linkSelect = document.createElement('select'); linkSelect.dataset.person = String(personIndex); linkSelect.dataset.field = 'vendedor_id';
-      linkSelect.setAttribute('aria-label', `Vendedor correspondente a ${person.name || `colaborador ${personIndex + 1}`}`);
-      const emptyOption = document.createElement('option'); emptyOption.value = ''; emptyOption.textContent = 'Sem vínculo'; linkSelect.appendChild(emptyOption);
-      scheduleVendedores.forEach(vendedor => {
-        const option = document.createElement('option'); option.value = String(vendedor.id);
-        option.textContent = `${vendedor.nome || 'Vendedor'}${vendedor.tipo ? ` · ${vendedor.tipo}` : ''}`;
-        linkSelect.appendChild(option);
-      });
-      if (person.vendedor_id != null && !scheduleVendedores.some(vendedor => String(vendedor.id) === String(person.vendedor_id))) {
-        const option = document.createElement('option'); option.value = String(person.vendedor_id); option.textContent = 'Vínculo anterior'; linkSelect.appendChild(option);
+      const linkCaption = document.createElement('span');
+      if (person.tipo_colaborador === 'operacional') {
+        linkCaption.textContent = 'Equipe operacional';
+        const teamName = document.createElement('strong'); teamName.className = 'adm-schedule-operational-badge';
+        teamName.textContent = person.equipe_operacional_nome || 'Sem equipe';
+        linkLabel.append(linkCaption, teamName);
+      } else {
+        linkCaption.textContent = 'Vincular ao vendedor';
+        const linkSelect = document.createElement('select'); linkSelect.dataset.person = String(personIndex); linkSelect.dataset.field = 'vendedor_id';
+        linkSelect.setAttribute('aria-label', `Vendedor correspondente a ${person.name || `colaborador ${personIndex + 1}`}`);
+        const emptyOption = document.createElement('option'); emptyOption.value = ''; emptyOption.textContent = 'Sem vínculo'; linkSelect.appendChild(emptyOption);
+        scheduleVendedores.forEach(vendedor => {
+          const option = document.createElement('option'); option.value = String(vendedor.id);
+          option.textContent = `${vendedor.nome || 'Vendedor'}${vendedor.tipo ? ` · ${vendedor.tipo}` : ''}`;
+          linkSelect.appendChild(option);
+        });
+        if (person.vendedor_id != null && !scheduleVendedores.some(vendedor => String(vendedor.id) === String(person.vendedor_id))) {
+          const option = document.createElement('option'); option.value = String(person.vendedor_id); option.textContent = 'Vínculo anterior'; linkSelect.appendChild(option);
+        }
+        linkSelect.value = person.vendedor_id == null ? '' : String(person.vendedor_id);
+        linkLabel.append(linkCaption, linkSelect);
       }
-      linkSelect.value = person.vendedor_id == null ? '' : String(person.vendedor_id);
-      linkLabel.append(linkCaption, linkSelect); nameCell.appendChild(linkLabel);
+      nameCell.appendChild(linkLabel);
       if (person.hours || person.situation) { const details = document.createElement('small'); details.textContent = [person.hours, person.situation].filter(Boolean).join(' · '); nameCell.appendChild(details); }
       row.appendChild(nameCell);
       for (let dayIndex = 0; dayIndex < schedule.period.daysInMonth; dayIndex++) {
@@ -578,14 +723,15 @@
     doc.text(filialNome, titleX, 14, { maxWidth: 170 });
     doc.setFontSize(16); doc.text(`${monthName.toLocaleUpperCase('pt-BR')} ${period.year}`, titleX, 23);
     doc.setTextColor(91, 107, 124); doc.setFont('helvetica', 'normal'); doc.setFontSize(7);
-    doc.text(`${monthSchedule.people.length} colaboradores · dias 01 a ${String(period.daysInMonth).padStart(2, '0')}`, titleX, 30);
+    const totalOperacionais = monthSchedule.people.filter(person => person.tipo_colaborador === 'operacional').length;
+    doc.text(`${monthSchedule.people.length} colaboradores${totalOperacionais ? ` · ${totalOperacionais} operacionais` : ''} · dias 01 a ${String(period.daysInMonth).padStart(2, '0')}`, titleX, 30, { maxWidth: 170 });
     doc.setFont('helvetica', 'bold'); doc.setFontSize(6.5);
     doc.text(pageCount > 1 ? `EQUIPE  ·  PÁGINA ${pageIndex + 1} DE ${pageCount}` : 'VISÃO MENSAL DA EQUIPE', pageW - margin, 12, { align: 'right' });
 
     doc.setFillColor(233, 240, 247); doc.setDrawColor(211, 221, 232);
     doc.rect(tableX, headerY, nameW, headerH, 'FD');
     doc.setTextColor(63, 81, 101); doc.setFont('helvetica', 'bold'); doc.setFontSize(5.7);
-    doc.text('COLABORADOR', tableX + 3, headerY + 8);
+    doc.text('COLABORADOR  /  EQUIPE', tableX + 3, headerY + 8);
     const weekdayShort = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'];
     for (let day = 1; day <= period.daysInMonth; day++) {
       const columnX = dayStartX + (day - 1) * dayW;
@@ -602,11 +748,20 @@
       const y = headerY + headerH + index * rowH;
       const rowFill = index % 2 ? [249, 251, 253] : [255, 255, 255];
       doc.setFillColor(...rowFill); doc.setDrawColor(222, 229, 236); doc.rect(tableX, y, nameW, rowH, 'FD');
-      doc.setFillColor(25, 193, 211); doc.rect(tableX, y, 1.2, rowH, 'F');
+      const operacional = person.tipo_colaborador === 'operacional';
+      doc.setFillColor(...(operacional ? [113, 96, 181] : [25, 193, 211])); doc.rect(tableX, y, 1.2, rowH, 'F');
       const name = person.name || 'Colaborador';
-      doc.setTextColor(18, 39, 61); doc.setFont('helvetica', 'bold'); doc.setFontSize(9.2);
+      doc.setTextColor(18, 39, 61); doc.setFont('helvetica', 'bold'); doc.setFontSize(operacional ? 8.2 : 9.2);
       while (doc.getTextWidth(name) > nameW - 9 && doc.getFontSize() > 6) doc.setFontSize(doc.getFontSize() - .2);
-      doc.text(name, tableX + 4, y + rowH / 2 + 2.8, { maxWidth: nameW - 9 });
+      const nameFontSize = doc.getFontSize();
+      if (operacional) {
+        doc.setFontSize(5.2); doc.setTextColor(105, 91, 164);
+        doc.text(String(person.equipe_operacional_nome || 'EQUIPE OPERACIONAL').toLocaleUpperCase('pt-BR'), tableX + 4, y + 4.1, { maxWidth: nameW - 8 });
+        doc.setFontSize(nameFontSize); doc.setTextColor(18, 39, 61);
+        doc.text(name, tableX + 4, y + rowH / 2 + 3.3, { maxWidth: nameW - 9 });
+      } else {
+        doc.text(name, tableX + 4, y + rowH / 2 + 2.8, { maxWidth: nameW - 9 });
+      }
 
       person.days.forEach((state, dayIndex) => {
         const day = dayIndex + 1;
@@ -837,10 +992,12 @@
       return;
     }
     const semMarcacao = schedule.people.reduce((total, person) => total + person.days.filter(state => !state).length, 0);
-    const semVinculo = schedule.people.filter(person => person.vendedor_id == null).length;
+    const semVinculo = schedule.people.filter(person => person.tipo_colaborador !== 'operacional' && person.vendedor_id == null).length;
+    const operacionais = schedule.people.filter(person => person.tipo_colaborador === 'operacional').length;
     const alertas = [
       semMarcacao ? `${semMarcacao} dia(s) sem marcação permanecerão sem escala.` : '',
       semVinculo ? `${semVinculo} colaborador(es) sem vínculo com o cadastro de vendedor não terão os dias associados no relatório analítico.` : '',
+      operacionais ? `${operacionais} pessoa(s) de equipe(s) operacional(is) serão incluídas somente na escala impressa e ficarão fora dos indicadores comerciais e do ranking.` : '',
     ].filter(Boolean).join('\n');
     const mensagem = `Confirmar a escala de ${MONTHS[schedule.period.month]} de ${schedule.period.year} como definitiva? Ela ficará arquivada para esta filial e poderá ser consultada depois. Se já existir uma escala deste mês, esta confirmação atualizará o registro salvo.${alertas ? `\n\n${alertas}` : ''}`;
     if (!confirm(mensagem)) return;
@@ -858,13 +1015,14 @@
   async function createFromTeam() {
     const [year, monthNumber] = (monthInput?.value || '').split('-').map(Number);
     if (!year || !monthNumber) throw new Error('Selecione o mês da escala.');
+    if (schedule?.people?.length && !confirm('Criar uma nova escala comercial vai substituir a escala que está aberta neste editor. Deseja continuar?')) return;
     if (typeof loadVendedores !== 'function') throw new Error('Não foi possível carregar a equipe ativa da filial.');
     const vendors = await loadVendedores();
     if (!vendors.length) throw new Error('Não há vendedores ativos nesta filial para montar a escala.');
     const daysInMonth = new Date(year, monthNumber, 0).getDate();
     scheduleVendedores = vendors;
     schedule = { situacao: 'rascunho', filename: 'Criada do zero', period: { year, month: monthNumber - 1, daysInMonth }, people: vendors.map(person => ({ name: person.nome || '', vendedor_id: Number(person.id), hours: '', situation: '', days: Array(daysInMonth).fill('') })) };
-    undoStack = []; redoStack = []; renderPreview(); setStatus('Escala criada com os vendedores ativos da filial. Escolha as marcações, salve como rascunho ou confirme como definitiva.', 'success');
+    undoStack = []; redoStack = []; renderPreview(); setStatus('Escala comercial criada com os vendedores ativos. Você pode adicionar equipes operacionais salvas antes de imprimir.', 'success');
   }
 
   function clearSchedule() {
@@ -1054,6 +1212,25 @@
   $('adm-schedule-refresh')?.addEventListener('click', async () => { try { setStatus('Buscando escalas arquivadas…'); const items = await atualizarHistoricoEscalas(); setStatus(`${items.length} escala(s) encontrada(s) no histórico da filial.`, 'success'); } catch (error) { setStatus(error.message, 'error'); } });
   $('adm-schedule-load').addEventListener('click', async () => { try { setStatus('Carregando a escala salva…'); await loadDraft(); } catch (error) { setStatus(error.message, 'error'); } });
   monthInput?.addEventListener('change', () => { if (archiveSelect) archiveSelect.value = ''; });
+  operationalTeamSelect?.addEventListener('change', () => renderOperationalTeams(operationalTeamSelect.value));
+  operationalTeamSave?.addEventListener('click', async () => {
+    operationalTeamSave.disabled = true;
+    try { await salvarEquipeOperacional(); }
+    catch (error) { setOperationalTeamStatus(error.message || 'Não foi possível salvar a equipe.', 'error'); }
+    finally { operationalTeamSave.disabled = false; }
+  });
+  operationalTeamDelete?.addEventListener('click', async () => {
+    operationalTeamDelete.disabled = true;
+    try { await excluirEquipeOperacional(); }
+    catch (error) { setOperationalTeamStatus(error.message || 'Não foi possível excluir a equipe.', 'error'); }
+    finally { operationalTeamDelete.disabled = !operationalTeamSelect?.value; }
+  });
+  operationalTeamAdd?.addEventListener('click', async () => {
+    operationalTeamAdd.disabled = true;
+    try { await adicionarEquipeOperacionalNaEscala(); }
+    catch (error) { setOperationalTeamStatus(error.message || 'Não foi possível adicionar a equipe à escala.', 'error'); }
+    finally { operationalTeamAdd.disabled = false; }
+  });
   saveButton?.addEventListener('click', async () => {
     if (!schedule) return;
     saveButton.disabled = true; setStatus(schedule.situacao === 'conferida' ? 'Salvando alterações da escala definitiva…' : 'Salvando rascunho da filial…');
@@ -1073,6 +1250,17 @@
   $('adm-schedule-print-close')?.addEventListener('click', () => $('adm-schedule-print-dialog').close());
   $('adm-schedule-print-dialog')?.addEventListener('close', () => { if (previewUrl) URL.revokeObjectURL(previewUrl); previewUrl = ''; });
   $('adm-schedule-clear')?.addEventListener('click', clearSchedule);
+  operationalTeamLibrary?.addEventListener('toggle', () => {
+    if (!operationalTeamLibrary.open) return;
+    const filialId = String(Number(window.FILIAL_ATUAL_ID) || '');
+    if (!filialId) { setOperationalTeamStatus('Selecione uma filial no painel para carregar os cadastros.'); return; }
+    if (filialId === operationalTeamsFilialId) return;
+    setOperationalTeamStatus('Carregando equipes salvas…');
+    carregarEquipesOperacionais().catch(error => setOperationalTeamStatus(error.message || erroCadastroEquipe(error), 'error'));
+  });
+  if (Number(window.FILIAL_ATUAL_ID) > 0) {
+    carregarEquipesOperacionais().catch(error => setOperationalTeamStatus(error.message || erroCadastroEquipe(error), 'error'));
+  }
   area.addEventListener('dragover', event => { event.preventDefault(); area.classList.add('is-dragging'); });
   area.addEventListener('dragleave', () => area.classList.remove('is-dragging'));
   area.addEventListener('drop', event => {
