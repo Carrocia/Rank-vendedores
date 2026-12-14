@@ -47,6 +47,7 @@
     status.textContent = message;
     status.classList.toggle('is-error', kind === 'error');
     status.classList.toggle('is-success', kind === 'success');
+    status.classList.toggle('is-warning', kind === 'warning');
   };
 
   function titleCasePortuguese(name) {
@@ -468,7 +469,8 @@
     if (generationNote && schedule.geracao) {
       generationNote.textContent = `Esta escala usa uma sugestão automática baseada no modelo ${schedule.geracao.modelo || '5x2'} e no histórico disponível. Revise os dias antes de confirmar.`;
       generationNote.hidden = false;
-    } else if (generationNote) generationNote.hidden = true;
+      generationNote.classList.toggle('is-warning', Boolean(schedule.geracao.alertaEquipe));
+    } else if (generationNote) { generationNote.hidden = true; generationNote.classList.remove('is-warning'); }
     people.replaceChildren();
     const weekSelect = $('adm-schedule-week'), oldWeek = Number(weekSelect.value || 0);
     const mondayOffset = (new Date(schedule.period.year, schedule.period.month, 1).getDay() + 6) % 7;
@@ -1158,6 +1160,7 @@
     }
     const targetByWeekday = Array(7).fill(0);
     const targetSummary = [];
+    const reducedCoverageWarnings = [];
     for (let dow = 1; dow <= 6; dow++) {
       const observed = weekdayCoverage[dow];
       if (!opaTeam.length) {
@@ -1168,7 +1171,11 @@
       const base = observed.length
         ? Math.round(observed.reduce((sum, value) => sum + value, 0) / observed.length)
         : Math.max(1, Math.floor(opaTeam.length * 5 / 6));
-      const target = Math.max(1, Math.min(opaTeam.length, Math.round(base * demandTrend)));
+      const requestedTarget = Math.max(1, Math.min(opaTeam.length, Math.round(base * demandTrend)));
+      // 5x2 requires each internal collaborator to take a weekday off in addition to Sunday.
+      // Keep generating with the largest feasible target and explain any staffing shortfall.
+      const target = opaTeam.length > 1 ? Math.min(requestedTarget, opaTeam.length - 1) : requestedTarget;
+      if (target < requestedTarget) reducedCoverageWarnings.push(`${['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][dow]}: histórico sugere ${requestedTarget}, equipe permite ${target}`);
       targetByWeekday[dow] = target;
       targetSummary.push(`${['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][dow]}: ${target} no OPA · até ${opaTeam.length - target} folga(s)`);
     }
@@ -1216,11 +1223,11 @@
       const remaining = new Map(days.map(day => [day, Math.max(0, opaTeam.length - targetByWeekday[new Date(year, month, day).getDay()])]));
       const saturday = days.find(day => new Date(year, month, day).getDay() === 6);
       let saturdaySeats = saturday ? Math.max(1, Math.ceil(schedule.people.length / 6)) : 0;
-      const chooseDay = (index, capacityRequired = false) => {
+      const chooseDay = (index, capacityRequired = false, ignoreSaturdayLimit = false) => {
         const identity = identidadeDaPessoa(schedule.people[index]);
         const options = days.filter(day => {
           if (schedule.people[index].days[day - 1] === 'FO' || schedule.people[index].days[day - 1] === 'FA') return false;
-          if (day === saturday && saturdaySeats <= 0) return false;
+          if (!ignoreSaturdayLimit && day === saturday && saturdaySeats <= 0) return false;
           return !capacityRequired || (remaining.get(day) || 0) > 0;
         });
         if (!options.length) return null;
@@ -1240,7 +1247,8 @@
           - (saturdayOffCounts.get(identidadeDaPessoa(schedule.people[b])) || 0));
       for (const index of peopleOrder) {
         const constrained = internalIndices.has(index);
-        const offDay = chooseDay(index, constrained);
+        let offDay = chooseDay(index, constrained);
+        if (!offDay && constrained) offDay = chooseDay(index, false, true);
         if (!offDay) {
           const weekCoveredByLeave = days.every(day => ['FA', 'FO'].includes(schedule.people[index].days[day - 1]));
           if (weekCoveredByLeave) continue;
@@ -1264,11 +1272,11 @@
       const working = opaTeam.filter(item => ['T', 'V'].includes(schedule.people[item.index].days[day - 1])).length;
       if (working < targetByWeekday[dow]) coverageIssues.push(`${String(day).padStart(2, '0')}/${String(month + 1).padStart(2, '0')}: ${working}/${targetByWeekday[dow]}`);
     }
-    if (coverageIssues.length) throw new Error(`A sugestão não conseguiu preservar a cobertura mínima em ${coverageIssues.slice(0, 4).join(', ')}. Ajuste os vínculos ou revise a equipe interna.`);
     schedule.geracao = {
       versao: 1, modelo: '5x2', domingosFolga: true, coberturaDomingoOPA: false,
       minimoInternosPorDia: targetByWeekday, tendenciaOpa: demandTrend,
       mesesOpaAnalisados: latestOpa.length, escalasAnterioresAnalisadas: history.priorScales.length,
+      alertaEquipe: Boolean(coverageIssues.length || reducedCoverageWarnings.length),
     };
     schedule.isDirty = true;
     renderPreview();
@@ -1280,9 +1288,16 @@
       const person = schedule.people.find(item => identidadeDaPessoa(item) === identity);
       return person ? `${person.name}: ${count}` : '';
     }).filter(Boolean).join(' · ');
-    const note = `Sugestão 5x2 pronta: domingo de folga, cobertura interna estimada por dia (${targetSummary.join(' · ')}). ${sourceText}; ${opaText}. Os lançamentos do OPA são mensais, então não mostram picos por dia da semana. Rodízio de sábados considera folgas anteriores. Total considerado por pessoa: ${saturdaySummary || '—'} sábados de folga.`;
-    if (generationNote) { generationNote.textContent = note; generationNote.hidden = false; }
-    setStatus('Sugestão montada. Confira a cobertura e revise antes de salvar como definitiva.', 'success');
+    const shortTeamText = reducedCoverageWarnings.length
+      ? `Equipe abaixo da cobertura indicada pelo histórico: ${reducedCoverageWarnings.join(' · ')}.` : '';
+    const uncoveredText = coverageIssues.length
+      ? `Alerta: sem interno no OPA em ${coverageIssues.slice(0, 5).join(' · ')}${coverageIssues.length > 5 ? ` · e mais ${coverageIssues.length - 5} dia(s)` : ''}. Inclua mais internos ou ajuste a escala antes de torná-la definitiva.` : '';
+    const note = `Sugestão 5x2 pronta: domingo de folga, cobertura interna estimada por dia (${targetSummary.join(' · ')}). ${shortTeamText} ${uncoveredText} ${sourceText}; ${opaText}. Os lançamentos do OPA são mensais, então não mostram picos por dia da semana. Rodízio de sábados considera folgas anteriores. Total considerado por pessoa: ${saturdaySummary || '—'} sábados de folga.`;
+    if (generationNote) { generationNote.textContent = note; generationNote.hidden = false; generationNote.classList.toggle('is-warning', Boolean(coverageIssues.length || reducedCoverageWarnings.length)); }
+    setStatus(coverageIssues.length || reducedCoverageWarnings.length
+      ? 'Sugestão gerada com alerta de equipe enxuta. Revise a cobertura antes de confirmar.'
+      : 'Sugestão montada. Confira a cobertura e revise antes de salvar como definitiva.',
+    coverageIssues.length || reducedCoverageWarnings.length ? 'warning' : 'success');
   }
 
   async function gerarSugestaoEscala() {
@@ -1332,7 +1347,7 @@
     input.value = '';
     $('adm-schedule-file-name').textContent = 'A leitura acontece neste navegador; o arquivo não é enviado ao sistema.';
     preview.hidden = true;
-    if (generationNote) generationNote.hidden = true;
+    if (generationNote) { generationNote.hidden = true; generationNote.classList.remove('is-warning'); }
     people.replaceChildren();
     exportButton.disabled = true;
     generalExportButton.disabled = true;
