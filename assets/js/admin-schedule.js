@@ -22,6 +22,9 @@
   const operationalTeamStatus = $('adm-schedule-team-status');
   const operationalTeamLibrary = document.querySelector('.adm-schedule-team-library');
   const printButton = $('adm-schedule-preview-print');
+  const generateButton = $('adm-schedule-generate');
+  const generateStartButton = $('adm-schedule-generate-start');
+  const generationNote = $('adm-schedule-generation-note');
   if (!input || !area || !preview || !people || !status || !exportButton || !generalExportButton) return;
 
   const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -462,6 +465,10 @@
     const monthName = MONTHS[schedule.period.month];
     $('adm-schedule-period').textContent = `Escala de ${monthName} de ${schedule.period.year}`;
     updateDraftLabel();
+    if (generationNote && schedule.geracao) {
+      generationNote.textContent = `Esta escala usa uma sugestão automática baseada no modelo ${schedule.geracao.modelo || '5x2'} e no histórico disponível. Revise os dias antes de confirmar.`;
+      generationNote.hidden = false;
+    } else if (generationNote) generationNote.hidden = true;
     people.replaceChildren();
     const weekSelect = $('adm-schedule-week'), oldWeek = Number(weekSelect.value || 0);
     const mondayOffset = (new Date(schedule.period.year, schedule.period.month, 1).getDay() + 6) % 7;
@@ -520,7 +527,12 @@
         linkLabel.append(linkCaption, linkSelect);
       }
       nameCell.appendChild(linkLabel);
-      if (person.hours || person.situation) { const details = document.createElement('small'); details.textContent = [person.hours, person.situation].filter(Boolean).join(' · '); nameCell.appendChild(details); }
+      const daySummary = daysSummary(person);
+      const details = document.createElement('small');
+      details.dataset.personSummary = String(personIndex);
+      details.title = 'Carga prevista calculada com 8h24 por dia marcado como trabalho.';
+      details.textContent = [`${daySummary.work} dias · ${daySummary.hours} previstas`, person.situation].filter(Boolean).join(' · ');
+      nameCell.appendChild(details);
       row.appendChild(nameCell);
       for (let dayIndex = 0; dayIndex < schedule.period.daysInMonth; dayIndex++) {
         const td = document.createElement('td'); td.className = 'adm-schedule-cell';
@@ -540,6 +552,7 @@
     if (printButton) printButton.disabled = !schedule.people.length;
     if (saveButton) saveButton.disabled = !schedule.people.length;
     if (finalizeButton) finalizeButton.disabled = !schedule.people.length || (schedule.situacao === 'conferida' && !schedule.isDirty);
+    if (generateButton) generateButton.disabled = !schedule.people.length;
     $('adm-schedule-undo').disabled = !undoStack.length; $('adm-schedule-redo').disabled = !redoStack.length;
   }
 
@@ -560,13 +573,17 @@
   }
 
   function daysSummary(person) {
-    return person.days.reduce((sum, state) => {
-      if (['T', 'V', 'R'].includes(state)) sum.work++;
+    const summary = person.days.reduce((sum, state) => {
+      if (['T', 'V'].includes(state)) sum.work++;
       if (state === 'F') sum.off++;
+      if (state === 'FO') sum.holiday++;
       if (state === 'FA') sum.vacation++;
       if (state === 'R') sum.review++;
       return sum;
-    }, { work: 0, off: 0, vacation: 0, review: 0 });
+    }, { work: 0, off: 0, holiday: 0, vacation: 0, review: 0 });
+    summary.minutes = summary.work * 504;
+    summary.hours = `${Math.floor(summary.minutes / 60)}h${String(summary.minutes % 60).padStart(2, '0')}`;
+    return summary;
   }
 
   function drawPdf(doc, person, period) {
@@ -591,7 +608,7 @@
 
     const metricY = 46, metricH = 20, gap = 4;
     const metrics = [
-      ['HORAS PREVISTAS', person.hours || 'Não informado'],
+      ['HORAS PREVISTAS', summary.hours],
       ['DIAS DE TRABALHO', String(summary.work)],
       ['FOLGAS', String(summary.off)],
       ['FÉRIAS', String(summary.vacation)],
@@ -941,7 +958,7 @@
       if (existing && !skipOverwriteConfirm && !confirm('Já existe uma escala salva para este mês. Deseja atualizar a versão existente?')) return false;
       if (existing) schedule.id = existing.id;
     }
-    const row = { filial_id: filialId, ano: schedule.period.year, mes: schedule.period.month + 1, dados: { versao: 1, arquivo_origem: schedule.filename || '', period: schedule.period, people: schedule.people }, situacao, atualizado_por: userId, atualizado_em: new Date().toISOString() };
+    const row = { filial_id: filialId, ano: schedule.period.year, mes: schedule.period.month + 1, dados: { versao: 1, arquivo_origem: schedule.filename || '', period: schedule.period, people: schedule.people, geracao: schedule.geracao || null }, situacao, atualizado_por: userId, atualizado_em: new Date().toISOString() };
     const { data, error } = await db.from('escalas_mensais').upsert(row, { onConflict: 'filial_id,ano,mes' }).select('id').single();
     if (error) throw new Error(error.message?.includes('escalas_mensais') ? 'A tabela de escalas ainda não foi criada no Supabase. Aplique supabase/escalas-mensais.sql.' : `Falha ao salvar a escala: ${error.message}`);
     schedule.id = data.id; schedule.situacao = situacao; schedule.isDirty = false; renderPreview();
@@ -972,11 +989,54 @@
     if (error) throw new Error(error.message?.includes('escalas_mensais') ? 'A tabela de escalas ainda não foi criada no Supabase. Aplique supabase/escalas-mensais.sql.' : `Não foi possível carregar a escala salva: ${error.message}`);
     if (!data) throw new Error('Ainda não há escala salva para esse mês nesta filial.');
     const payload = data.dados || {};
-    schedule = { id: data.id, situacao: data.situacao || 'rascunho', isDirty: false, filename: payload.arquivo_origem || 'Escala salva', period: payload.period || { year, month: monthNumber - 1, daysInMonth: new Date(year, monthNumber, 0).getDate() }, people: (payload.people || []).map(person => ({ ...person, days: Array.from({ length: new Date(year, monthNumber, 0).getDate() }, (_, i) => person.days?.[i] || '') })) };
+    schedule = { id: data.id, situacao: data.situacao || 'rascunho', isDirty: false, filename: payload.arquivo_origem || 'Escala salva', period: payload.period || { year, month: monthNumber - 1, daysInMonth: new Date(year, monthNumber, 0).getDate() }, people: (payload.people || []).map(person => ({ ...person, days: Array.from({ length: new Date(year, monthNumber, 0).getDate() }, (_, i) => person.days?.[i] || '') })), geracao: payload.geracao || null };
     monthInput.value = `${year}-${String(monthNumber).padStart(2, '0')}`;
     await carregarVendedoresParaVinculo();
     $('adm-schedule-file-name').textContent = `Escala ${data.situacao === 'conferida' ? 'definitiva' : 'em rascunho'} · ${MONTHS[monthNumber - 1]} de ${year}`;
     undoStack = []; redoStack = []; renderPreview(); setStatus(`Escala ${data.situacao === 'conferida' ? 'definitiva' : 'em rascunho'} carregada do histórico.`, 'success');
+  }
+
+  function validarRegrasObrigatorias() {
+    if (!schedule) return [];
+    const { year, month, daysInMonth } = schedule.period;
+    const issues = [];
+    for (let day = 1; day <= daysInMonth; day++) {
+      if (new Date(year, month, day).getDay() !== 0) continue;
+      const workingSunday = schedule.people.filter(person => !['F', 'FO', 'FA'].includes(person.days?.[day - 1] || '')).map(person => person.name);
+      if (workingSunday.length) issues.push(`Domingo ${day}: ${workingSunday.slice(0, 2).join(', ')} precisa(m) ficar de folga.`);
+    }
+    const opaPeople = schedule.people.filter(person => {
+      if (person.tipo_colaborador === 'operacional') return false;
+      const seller = vendedorDaPessoa(person);
+      return String(seller?.tipo || '').toLocaleLowerCase('pt-BR') === 'interno' && seller?.participa_ranking !== false;
+    });
+    const comerciaisNaEscala = schedule.people.some(person => person.tipo_colaborador !== 'operacional');
+    if (comerciaisNaEscala && !scheduleVendedores.length) {
+      issues.push('Não foi possível carregar os vendedores para validar a cobertura interna do OPA. Recarregue os dados da filial.');
+    } else if (comerciaisNaEscala) {
+      const internosAtivos = scheduleVendedores.filter(seller => String(seller.tipo || '').toLocaleLowerCase('pt-BR') === 'interno');
+      const ausentes = internosAtivos.filter(seller => !schedule.people.some(person => person.tipo_colaborador !== 'operacional'
+        && (String(person.vendedor_id || '') === String(seller.id) || normalizeForMatch(person.name || '') === normalizeForMatch(seller.nome || ''))));
+      if (ausentes.length) issues.push(`Inclua e vincule os vendedores internos ausentes da escala: ${ausentes.slice(0, 2).map(seller => seller.nome).join(', ')}.`);
+    }
+    if (opaPeople.length) {
+      for (let day = 1; day <= daysInMonth; day++) {
+        if (new Date(year, month, day).getDay() === 0) continue;
+        if (!opaPeople.some(person => ['T', 'V'].includes(person.days?.[day - 1]))) issues.push(`Dia ${day}: falta pelo menos um interno escalado para o OPA.`);
+      }
+    }
+    for (let monday = 1; monday + 6 <= daysInMonth; monday++) {
+      if (new Date(year, month, monday).getDay() !== 1) continue;
+      const weekDays = Array.from({ length: 7 }, (_, index) => monday + index);
+      schedule.people.forEach(person => {
+        const states = weekDays.map(day => person.days?.[day - 1] || '');
+        if (states.some(state => ['FO', 'FA'].includes(state))) return;
+        const workDays = states.filter(state => ['T', 'V'].includes(state)).length;
+        const restDays = states.filter(state => state === 'F').length;
+        if (workDays !== 5 || restDays !== 2) issues.push(`${person.name}: semana de ${monday} a ${monday + 6} não está em 5x2.`);
+      });
+    }
+    return issues;
   }
 
   async function tornarEscalaDefinitiva() {
@@ -989,6 +1049,11 @@
     const pendencias = schedule.people.reduce((total, person) => total + person.days.filter(state => state === 'R').length, 0);
     if (pendencias) {
       setStatus(`Resolva as ${pendencias} marcações de revisão (R) antes de confirmar a escala.`, 'error');
+      return;
+    }
+    const regrasPendentes = validarRegrasObrigatorias();
+    if (regrasPendentes.length) {
+      setStatus(`A escala ainda não atende às regras obrigatórias: ${regrasPendentes.slice(0, 3).join(' · ')}${regrasPendentes.length > 3 ? ` · e mais ${regrasPendentes.length - 3} ajuste(s)` : ''}`, 'error');
       return;
     }
     const semMarcacao = schedule.people.reduce((total, person) => total + person.days.filter(state => !state).length, 0);
@@ -1012,6 +1077,240 @@
     finally { if (finalizeButton) finalizeButton.disabled = !schedule?.people?.length || (schedule.situacao === 'conferida' && !schedule.isDirty); }
   }
 
+  function vendedorDaPessoa(person) {
+    if (person.vendedor_id != null) return scheduleVendedores.find(item => String(item.id) === String(person.vendedor_id)) || null;
+    const matches = scheduleVendedores.filter(item => normalizeForMatch(item.nome || '') === normalizeForMatch(person.name || ''));
+    return matches.length === 1 ? matches[0] : null;
+  }
+
+  function identidadeDaPessoa(person) {
+    const vendedor = vendedorDaPessoa(person);
+    return vendedor ? `v:${vendedor.id}` : `n:${normalizeForMatch(person.name || '')}`;
+  }
+
+  function periodoChave(ano, mes) { return Number(ano) * 12 + Number(mes); }
+
+  async function carregarBaseGerador(ano, mes, filialId) {
+    const db = window._supabase;
+    const [escalaResponse, opaResponse] = await Promise.all([
+      db.from('escalas_mensais').select('ano,mes,dados').eq('filial_id', filialId)
+        .eq('situacao', 'conferida').order('ano', { ascending: false }).order('mes', { ascending: false }).limit(18),
+      db.from('opa_resultados_mensais').select('vendedor_id,ano,mes,encerrados,transferidos')
+        .eq('filial_id', filialId).order('ano', { ascending: false }).order('mes', { ascending: false }).limit(3000),
+    ]);
+    if (escalaResponse.error) throw new Error(`Não foi possível ler o histórico de escalas: ${escalaResponse.error.message}`);
+    if (opaResponse.error) throw new Error(`Não foi possível consultar o histórico do OPA: ${opaResponse.error.message}`);
+    const targetKey = periodoChave(ano, mes);
+    const priorScales = (escalaResponse.data || []).filter(row => periodoChave(row.ano, row.mes) < targetKey).slice(0, 6);
+    const opaByMonth = new Map();
+    (opaResponse.data || []).forEach(row => {
+      const key = periodoChave(row.ano, row.mes);
+      if (key >= targetKey) return;
+      opaByMonth.set(key, (opaByMonth.get(key) || 0) + Number(row.encerrados || 0) + Number(row.transferidos || 0));
+    });
+    const recentOpa = [...opaByMonth.entries()].filter(([, total]) => total > 0)
+      .sort((a, b) => b[0] - a[0]).slice(0, 6);
+    return { priorScales, recentOpa };
+  }
+
+  function gerarEscalaInteligente(history) {
+    if (!schedule?.people?.length) throw new Error('Crie ou abra uma escala antes de gerar a sugestão.');
+    const { year, month, daysInMonth } = schedule.period;
+    const internal = schedule.people.map((person, index) => ({ person, index, seller: vendedorDaPessoa(person) }))
+      .filter(item => item.person.tipo_colaborador !== 'operacional' && String(item.seller?.tipo || '').toLocaleLowerCase('pt-BR') === 'interno');
+    const opaTeam = internal;
+    if (schedule.people.some(person => person.tipo_colaborador !== 'operacional')) {
+      if (!scheduleVendedores.length) throw new Error('Não consegui carregar os vendedores ativos da filial para identificar internos e externos. Recarregue o painel e tente novamente.');
+      const presentIds = new Set(schedule.people.map(person => String(vendedorDaPessoa(person)?.id || person.vendedor_id || '')));
+      const missingInternals = scheduleVendedores.filter(seller => String(seller.tipo || '').toLocaleLowerCase('pt-BR') === 'interno'
+        && !presentIds.has(String(seller.id)));
+      if (missingInternals.length) throw new Error(`Inclua os vendedores internos antes de gerar a escala: ${missingInternals.slice(0, 3).map(seller => seller.nome).join(', ')}.`);
+    }
+
+    const weekdayCoverage = Array.from({ length: 7 }, () => []);
+    const saturdayOffCounts = new Map(schedule.people.map(person => [identidadeDaPessoa(person), 0]));
+    history.priorScales.forEach(row => {
+      const period = row.dados?.period || { year: row.ano, month: row.mes - 1 };
+      const peoplePast = Array.isArray(row.dados?.people) ? row.dados.people : [];
+      const opaIds = new Set(opaTeam.map(item => String(item.seller?.id || '')));
+      const pastInternals = peoplePast.filter(person => person.tipo_colaborador !== 'operacional'
+        && person.vendedor_id != null && opaIds.has(String(person.vendedor_id)));
+      peoplePast.forEach(person => {
+        const key = identidadeDaPessoa(person);
+        if (!saturdayOffCounts.has(key)) return;
+        (person.days || []).forEach((state, index) => {
+          if (state === 'F' && new Date(period.year, period.month, index + 1).getDay() === 6) saturdayOffCounts.set(key, saturdayOffCounts.get(key) + 1);
+        });
+      });
+      (period && Number.isInteger(period.year) && Number.isInteger(period.month) ? Array.from({ length: Number(period.daysInMonth) || new Date(period.year, period.month + 1, 0).getDate() }, (_, i) => i + 1) : []).forEach(day => {
+        const dow = new Date(period.year, period.month, day).getDay();
+        if (dow === 0) return;
+        const working = pastInternals.filter(person => ['T', 'V'].includes(person.days?.[day - 1])).length;
+        weekdayCoverage[dow].push(working);
+      });
+    });
+
+    const latestOpa = history.recentOpa;
+    let demandTrend = 1;
+    if (latestOpa.length >= 2) {
+      const priorMean = latestOpa.slice(1, 4).reduce((sum, [, total]) => sum + total, 0) / Math.min(latestOpa.length - 1, 3);
+      if (priorMean > 0) demandTrend = Math.max(.75, Math.min(1.3, latestOpa[0][1] / priorMean));
+    }
+    const targetByWeekday = Array(7).fill(0);
+    const targetSummary = [];
+    for (let dow = 1; dow <= 6; dow++) {
+      const observed = weekdayCoverage[dow];
+      if (!opaTeam.length) {
+        targetByWeekday[dow] = 0;
+        targetSummary.push(`${['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][dow]}: sem equipe OPA`);
+        continue;
+      }
+      const base = observed.length
+        ? Math.round(observed.reduce((sum, value) => sum + value, 0) / observed.length)
+        : Math.max(1, Math.floor(opaTeam.length * 5 / 6));
+      const target = Math.max(1, Math.min(opaTeam.length, Math.round(base * demandTrend)));
+      targetByWeekday[dow] = target;
+      targetSummary.push(`${['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][dow]}: ${target} no OPA · até ${opaTeam.length - target} folga(s)`);
+    }
+
+    const originalDays = schedule.people.map(person => [...(person.days || [])]);
+    schedule.people.forEach(person => {
+      const previous = originalDays[schedule.people.indexOf(person)];
+      person.days = Array.from({ length: daysInMonth }, (_, index) => ['FA', 'FO'].includes(previous[index]) ? previous[index] : '');
+      for (let day = 1; day <= daysInMonth; day++) {
+        if (new Date(year, month, day).getDay() !== 0) continue;
+        if (!['FA', 'FO'].includes(person.days[day - 1])) person.days[day - 1] = 'F';
+      }
+    });
+
+    const weeks = new Map();
+    for (let day = 1; day <= daysInMonth; day++) {
+      const date = new Date(year, month, day), dow = date.getDay();
+      if (dow === 0) continue;
+      const monday = new Date(year, month, day - ((dow + 6) % 7));
+      const key = `${monday.getFullYear()}-${monday.getMonth()}-${monday.getDate()}`;
+      if (!weeks.has(key)) weeks.set(key, []);
+      weeks.get(key).push(day);
+    }
+
+    const internalIndices = new Set(opaTeam.map(item => item.index));
+    const historicalOffWeekday = new Map();
+    history.priorScales.forEach(row => {
+      const period = row.dados?.period || { year: row.ano, month: row.mes - 1 };
+      (row.dados?.people || []).forEach(person => {
+        const key = identidadeDaPessoa(person);
+        if (!saturdayOffCounts.has(key)) return;
+        (person.days || []).forEach((state, index) => {
+          if (state !== 'F') return;
+          const dow = new Date(period.year, period.month, index + 1).getDay();
+          if (dow === 0) return;
+          const counts = historicalOffWeekday.get(key) || Array(7).fill(0);
+          counts[dow]++;
+          historicalOffWeekday.set(key, counts);
+        });
+      });
+    });
+
+    weeks.forEach(days => {
+      const weekdayLoad = new Map(days.map(day => [day, 0]));
+      const remaining = new Map(days.map(day => [day, Math.max(0, opaTeam.length - targetByWeekday[new Date(year, month, day).getDay()])]));
+      const saturday = days.find(day => new Date(year, month, day).getDay() === 6);
+      let saturdaySeats = saturday ? Math.max(1, Math.ceil(schedule.people.length / 6)) : 0;
+      const chooseDay = (index, capacityRequired = false) => {
+        const identity = identidadeDaPessoa(schedule.people[index]);
+        const options = days.filter(day => {
+          if (schedule.people[index].days[day - 1] === 'FO' || schedule.people[index].days[day - 1] === 'FA') return false;
+          if (day === saturday && saturdaySeats <= 0) return false;
+          return !capacityRequired || (remaining.get(day) || 0) > 0;
+        });
+        if (!options.length) return null;
+        const saturdayCount = saturdayOffCounts.get(identity) || 0;
+        return options.sort((a, b) => {
+          const aSat = a === saturday, bSat = b === saturday;
+          const aHistory = historicalOffWeekday.get(identity)?.[new Date(year, month, a).getDay()] || 0;
+          const bHistory = historicalOffWeekday.get(identity)?.[new Date(year, month, b).getDay()] || 0;
+          const aScore = (weekdayLoad.get(a) || 0) * 10 + aHistory - (aSat ? Math.max(0, 4 - saturdayCount) * 1.5 : 0);
+          const bScore = (weekdayLoad.get(b) || 0) * 10 + bHistory - (bSat ? Math.max(0, 4 - saturdayCount) * 1.5 : 0);
+          return aScore - bScore || a - b;
+        })[0];
+      };
+
+      const peopleOrder = [...schedule.people.keys()].sort((a, b) =>
+        (saturdayOffCounts.get(identidadeDaPessoa(schedule.people[a])) || 0)
+          - (saturdayOffCounts.get(identidadeDaPessoa(schedule.people[b])) || 0));
+      for (const index of peopleOrder) {
+        const constrained = internalIndices.has(index);
+        const offDay = chooseDay(index, constrained);
+        if (!offDay) {
+          const weekCoveredByLeave = days.every(day => ['FA', 'FO'].includes(schedule.people[index].days[day - 1]));
+          if (weekCoveredByLeave) continue;
+          throw new Error(`Não é possível montar o 5x2 desta semana mantendo a cobertura prevista do OPA. Revise a quantidade de vendedores internos ou o mínimo de cobertura.`);
+        }
+        schedule.people[index].days[offDay - 1] = 'F';
+        weekdayLoad.set(offDay, (weekdayLoad.get(offDay) || 0) + 1);
+        if (constrained) remaining.set(offDay, Math.max(0, (remaining.get(offDay) || 0) - 1));
+        if (offDay === saturday) {
+          saturdaySeats = Math.max(0, saturdaySeats - 1);
+          const identity = identidadeDaPessoa(schedule.people[index]);
+          saturdayOffCounts.set(identity, (saturdayOffCounts.get(identity) || 0) + 1);
+        }
+      }
+    });
+
+    const coverageIssues = [];
+    for (let day = 1; day <= daysInMonth; day++) {
+      const dow = new Date(year, month, day).getDay();
+      if (dow === 0) continue;
+      const working = opaTeam.filter(item => ['T', 'V'].includes(schedule.people[item.index].days[day - 1])).length;
+      if (working < targetByWeekday[dow]) coverageIssues.push(`${String(day).padStart(2, '0')}/${String(month + 1).padStart(2, '0')}: ${working}/${targetByWeekday[dow]}`);
+    }
+    if (coverageIssues.length) throw new Error(`A sugestão não conseguiu preservar a cobertura mínima em ${coverageIssues.slice(0, 4).join(', ')}. Ajuste os vínculos ou revise a equipe interna.`);
+    schedule.geracao = {
+      versao: 1, modelo: '5x2', domingosFolga: true, coberturaDomingoOPA: false,
+      minimoInternosPorDia: targetByWeekday, tendenciaOpa: demandTrend,
+      mesesOpaAnalisados: latestOpa.length, escalasAnterioresAnalisadas: history.priorScales.length,
+    };
+    schedule.isDirty = true;
+    renderPreview();
+    const sourceText = history.priorScales.length
+      ? `usou ${history.priorScales.length} escala(s) definitiva(s)` : 'sem histórico definitivo; distribuiu as folgas em rodízio';
+    const opaText = latestOpa.length
+      ? `ajustou a cobertura pela tendência de volume do OPA (${Math.round(demandTrend * 100)}%)` : 'sem lançamentos mensais do OPA para estimar tendência';
+    const saturdaySummary = [...saturdayOffCounts.entries()].map(([identity, count]) => {
+      const person = schedule.people.find(item => identidadeDaPessoa(item) === identity);
+      return person ? `${person.name}: ${count}` : '';
+    }).filter(Boolean).join(' · ');
+    const note = `Sugestão 5x2 pronta: domingo de folga, cobertura interna estimada por dia (${targetSummary.join(' · ')}). ${sourceText}; ${opaText}. Os lançamentos do OPA são mensais, então não mostram picos por dia da semana. Rodízio de sábados considera folgas anteriores. Total considerado por pessoa: ${saturdaySummary || '—'} sábados de folga.`;
+    if (generationNote) { generationNote.textContent = note; generationNote.hidden = false; }
+    setStatus('Sugestão montada. Confira a cobertura e revise antes de salvar como definitiva.', 'success');
+  }
+
+  async function gerarSugestaoEscala() {
+    if (!schedule) {
+      await createFromTeam();
+      if (!schedule) return;
+    } else if ((schedule.isDirty || schedule.id || schedule.situacao === 'conferida')
+      && !confirm('Gerar uma nova sugestão vai substituir as marcações atuais, preservando férias e feriados cadastrados. Deseja continuar?')) return;
+    const filialId = Number(window.FILIAL_ATUAL_ID);
+    if (!window._supabase || !Number.isInteger(filialId) || filialId <= 0) throw new Error('Entre no painel de uma filial para usar os dados salvos do OPA e das escalas anteriores.');
+    const before = JSON.stringify(schedule);
+    [generateButton, generateStartButton].filter(Boolean).forEach(button => { button.disabled = true; button.dataset.originalText = button.textContent; button.textContent = 'Analisando histórico…'; });
+    setStatus('Analisando escalas definitivas e resultados mensais do OPA…');
+    try {
+      await carregarVendedoresParaVinculo();
+      const history = await carregarBaseGerador(schedule.period.year, schedule.period.month + 1, filialId);
+      snapshot();
+      try { gerarEscalaInteligente(history); }
+      catch (error) { schedule = JSON.parse(before); renderPreview(); throw error; }
+    } finally {
+      [generateButton, generateStartButton].filter(Boolean).forEach(button => {
+        button.disabled = button === generateButton ? !schedule?.people?.length : false;
+        button.textContent = button.dataset.originalText || (button === generateButton ? 'Gerar sugestão inteligente' : 'Gerar escala automática');
+        delete button.dataset.originalText;
+      });
+    }
+  }
+
   async function createFromTeam() {
     const [year, monthNumber] = (monthInput?.value || '').split('-').map(Number);
     if (!year || !monthNumber) throw new Error('Selecione o mês da escala.');
@@ -1033,6 +1332,7 @@
     input.value = '';
     $('adm-schedule-file-name').textContent = 'A leitura acontece neste navegador; o arquivo não é enviado ao sistema.';
     preview.hidden = true;
+    if (generationNote) generationNote.hidden = true;
     people.replaceChildren();
     exportButton.disabled = true;
     generalExportButton.disabled = true;
@@ -1081,6 +1381,9 @@
     if (!person || !Number.isInteger(dayIndex) || person.days[dayIndex] === brush) return;
     if (remember) snapshot();
     person.days[dayIndex] = brush; schedule.isDirty = true; button.dataset.state = brush; button.textContent = STATE_SHORT[brush] || '';
+    const summary = daysSummary(person);
+    const summaryElement = people.querySelector(`[data-person-summary="${personIndex}"]`);
+    if (summaryElement) summaryElement.textContent = [`${summary.work} dias · ${summary.hours} previstas`, person.situation].filter(Boolean).join(' · ');
     updateDraftLabel();
     button.setAttribute('aria-label', `${person.name}, ${dayIndex + 1} de ${MONTHS[schedule.period.month]}: ${STATE_LABELS[brush] || 'sem marcação'}`);
     button.title = button.getAttribute('aria-label');
@@ -1209,6 +1512,15 @@
     renderPreview(); setStatus('Marcações copiadas para a semana selecionada.', 'success');
   });
   $('adm-schedule-create').addEventListener('click', async () => { archiveSelect.value = ''; try { await createFromTeam(); } catch (error) { setStatus(error.message, 'error'); } });
+  [generateButton, generateStartButton].filter(Boolean).forEach(button => button.addEventListener('click', async () => {
+    [generateButton, generateStartButton].filter(Boolean).forEach(item => { item.disabled = true; });
+    try { await gerarSugestaoEscala(); }
+    catch (error) { setStatus(error.message || 'Não foi possível gerar a sugestão automática.', 'error'); }
+    finally {
+      if (generateButton) generateButton.disabled = !schedule?.people?.length;
+      if (generateStartButton) generateStartButton.disabled = false;
+    }
+  }));
   $('adm-schedule-refresh')?.addEventListener('click', async () => { try { setStatus('Buscando escalas arquivadas…'); const items = await atualizarHistoricoEscalas(); setStatus(`${items.length} escala(s) encontrada(s) no histórico da filial.`, 'success'); } catch (error) { setStatus(error.message, 'error'); } });
   $('adm-schedule-load').addEventListener('click', async () => { try { setStatus('Carregando a escala salva…'); await loadDraft(); } catch (error) { setStatus(error.message, 'error'); } });
   monthInput?.addEventListener('change', () => { if (archiveSelect) archiveSelect.value = ''; });

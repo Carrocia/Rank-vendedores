@@ -1281,6 +1281,8 @@ async function gerarRelatorioAnaliticoPDF(evt, opcoes = {}) {
     const diasFolgaEscalados = diasEscala.filter(state => state === 'F').length;
     const diasFeriadoEscalados = diasEscala.filter(state => state === 'FO').length;
     const diasFeriasEscalados = diasEscala.filter(state => state === 'FA').length;
+    const minutosTrabalhoPrevistos = diasTrabalhoEscalados * 504;
+    const horasTrabalhoPrevistas = `${Math.floor(minutosTrabalhoPrevistos / 60)}h${String(minutosTrabalhoPrevistos % 60).padStart(2, '0')}`;
     const partesDataManaus = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Manaus', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
     const anoManaus = Number(partesDataManaus.find(part => part.type === 'year')?.value);
     const mesManaus = Number(partesDataManaus.find(part => part.type === 'month')?.value);
@@ -1300,6 +1302,7 @@ async function gerarRelatorioAnaliticoPDF(evt, opcoes = {}) {
       disponivel: Boolean(pessoaEscala), erro: escalaCarregada.error,
       diasTrabalho: diasTrabalhoEscalados, diasFolga: diasFolgaEscalados,
       diasFeriado: diasFeriadoEscalados, diasFerias: diasFeriasEscalados,
+      minutosTrabalhoPrevistos, horasTrabalhoPrevistas,
       diasDecorridos: diasEscaladosDecorridos, diasRestantes: diasEscaladosRestantes,
       vendasPorDiaEscalado, vendasEsperadasPeloRitmo, vendasNecessariasPorDiaEscalado,
       diasComVendas: diasTrabalhoComVendas, dias: diasEscala,
@@ -1611,13 +1614,14 @@ async function gerarRelatorioAnaliticoPDF(evt, opcoes = {}) {
         ['FOLGAS', resumoEscala.diasFolga],
         ['FERIADOS', resumoEscala.diasFeriado],
         ['FÉRIAS', resumoEscala.diasFerias],
+        ['HORAS PREVISTAS · 8H24/DIA', resumoEscala.horasTrabalhoPrevistas],
       ];
-      const jornadaGap = 3, jornadaCardW = (178 - jornadaGap * (jornadaCards.length - 1)) / jornadaCards.length;
+      const jornadaGap = 2, jornadaCardW = (178 - jornadaGap * (jornadaCards.length - 1)) / jornadaCards.length;
       jornadaCards.forEach(([label, value], index) => {
         const x = 16 + index * (jornadaCardW + jornadaGap);
         doc.setFillColor(248, 251, 253); doc.setDrawColor(...line); doc.roundedRect(x, y, jornadaCardW, 22, 2, 2, 'FD');
-        doc.setFont('helvetica', 'bold'); doc.setFontSize(5.6); doc.setTextColor(...muted); doc.text(label, x + 3, y + 6);
-        doc.setFontSize(12); doc.setTextColor(...azul); doc.text(formatoInteiro(value), x + 3, y + 16);
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(5.1); doc.setTextColor(...muted); doc.text(label, x + 2, y + 6, { maxWidth: jornadaCardW - 4 });
+        doc.setFontSize(10); doc.setTextColor(...azul); doc.text(typeof value === 'number' ? formatoInteiro(value) : String(value), x + 2, y + 16, { maxWidth: jornadaCardW - 4 });
       });
       y += 27;
       const textoJornada = escalaMesVigente
@@ -1639,7 +1643,7 @@ async function gerarRelatorioAnaliticoPDF(evt, opcoes = {}) {
         : `Média do período: ${resumoEscala.vendasPorDiaEscalado == null ? '—' : resumoEscala.vendasPorDiaEscalado.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} venda(s) por dia previsto de trabalho.`;
       doc.setFont('helvetica', 'bold'); doc.setFontSize(6.5); doc.setTextColor(...azul); doc.text(doc.splitTextToSize(ritmoJornada, 170).slice(0, 1), 20, y + 23);
       y += 37;
-      textoQuebrado('A escala mostra dias previstos de trabalho (T), não confirma a presença efetiva. O ritmo usa apenas os dias T/V registrados na escala definitiva.', 16, y, 178, 6.2);
+      textoQuebrado('Horas previstas calculadas pela escala: 8h24 por dia T/V. A escala não confirma presença efetiva; faltas, extras e ajustes dependem do registro de ponto.', 16, y, 178, 6.2);
       y += 9;
     } else {
       doc.setFillColor(248, 251, 253); doc.setDrawColor(...line); doc.roundedRect(16, y, 178, 20, 2.5, 2.5, 'FD');

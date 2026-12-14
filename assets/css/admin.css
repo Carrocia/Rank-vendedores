@@ -49,6 +49,8 @@
 .adm-schedule-preview-head strong { color:var(--text); font-size:.92rem; }
 .adm-schedule-preview-head span,.adm-schedule-review-note { color:var(--text-muted); font-size:.76rem; }
 .adm-schedule-review-note { margin:10px 0 14px; line-height:1.5; }
+.adm-schedule-generation-note { margin:10px 0 14px; padding:11px 13px; border:1px solid rgba(var(--accent-rgb),.3); border-radius:10px; background:rgba(var(--accent-rgb),.055); color:var(--text-muted); font-size:.76rem; line-height:1.55; }
+.adm-schedule-generation-note[hidden] { display:none; }
 .adm-schedule-setup { display:flex; align-items:end; flex-wrap:wrap; gap:10px; margin-bottom:12px; }
 .adm-schedule-month-field { display:grid; gap:5px; min-width:190px; }
 .adm-schedule-month-field select { padding:9px 10px; border:1px solid var(--border); border-radius:8px; background:var(--adm-input-bg,var(--surface)); color:var(--text); font:inherit; font-size:.8rem; }
