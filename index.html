@@ -2020,7 +2020,7 @@
 <!-- Template oculto do card "Painel de Desempenho" — fica fora da
      tela, só é preenchido e fotografado (html2canvas) quando o admin
      clica em "Gerar Status"; nunca aparece na página normalmente. -->
-<div id="sc-offscreen">
+<div id="sc-offscreen" aria-hidden="true" style="position:absolute;left:-9999px;top:0;width:540px;height:960px;overflow:hidden;pointer-events:none;">
   <div class="sc-card" id="sc-card">
     <div class="sc-waves">
       <div style="width:900px;height:900px;"></div>
@@ -2096,7 +2096,7 @@
 </div>
 
 <!-- Ficha individual de desempenho e progressão, exportada pela área Analítica. -->
-<div id="an-offscreen" aria-hidden="true">
+<div id="an-offscreen" aria-hidden="true" style="position:absolute;left:-12000px;top:0;width:1024px;height:1720px;overflow:hidden;pointer-events:none;">
   <article id="an-card">
     <div class="an-card-glow"></div>
     <div class="an-card-grid"></div>
@@ -2134,7 +2134,7 @@
 </div>
 
 <!-- Card mensal consolidado da filial: baixado pelo administrador para compartilhar. -->
-<div id="mf-offscreen" aria-hidden="true">
+<div id="mf-offscreen" aria-hidden="true" style="position:absolute;left:-10000px;top:0;width:1280px;height:720px;overflow:hidden;pointer-events:none;">
   <div id="mf-card">
     <div class="mf-content">
       <header class="mf-header">
@@ -2175,7 +2175,7 @@
 </div>
 
 <!-- Template oculto do card de CELEBRAÇÃO em proporção Story 9:16. -->
-<div id="gf-offscreen" style="position:absolute;left:-9999px;top:0;width:540px;height:960px;">
+<div id="gf-offscreen" aria-hidden="true" style="position:absolute;left:-9999px;top:0;width:540px;height:960px;overflow:hidden;pointer-events:none;">
   <div class="sc-card" id="gf-card">
     <div class="sc-waves">
       <div style="width:900px;height:900px;"></div>
@@ -2221,7 +2221,7 @@
 
 <!-- Arte "Destaque do mês" montada com os elementos enviados do Canva.
      Nome, mês, filial, cargo e foto são preenchidos pelo painel. -->
-<div id="dm-offscreen">
+<div id="dm-offscreen" aria-hidden="true" style="position:absolute;left:-10000px;top:0;width:572px;height:1017px;overflow:hidden;pointer-events:none;">
   <div class="dm-card" id="dm-card">
     <img class="dm-card-fundo" src="assets/images/destaque-mes/cartao-fundo.png" alt="">
     <div class="dm-logo-row">
