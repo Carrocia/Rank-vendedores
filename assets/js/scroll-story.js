@@ -15,6 +15,7 @@
     .sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
 
   const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || false;
+  const compactViewport = window.matchMedia?.('(max-width: 760px)').matches || false;
   const revealTargets = [...new Set([
     ...sections,
     ...document.querySelectorAll('.ranking-panel'),
@@ -66,6 +67,8 @@
       entries.forEach(entry => {
         entry.target.classList.toggle('is-visible', entry.isIntersecting);
         updateRevealTargetProgress(entry.target);
+        if (entry.isIntersecting) revealProgressTargets.add(entry.target);
+        else revealProgressTargets.delete(entry.target);
         if (entry.target.id === 'publicEvolution') {
           if (entry.isIntersecting) activateChart(entry.target.id);
           else {
@@ -86,7 +89,6 @@
     const observeRevealTarget = target => {
       if (target.classList.contains('scroll-reveal')) return;
       target.classList.add('scroll-reveal');
-      revealProgressTargets.add(target);
       updateRevealTargetProgress(target);
       revealObserver.observe(target);
     };
@@ -110,9 +112,11 @@
   const updateCurrentSection = () => {
     updatePending = false;
     if (!reduceMotion) {
-      const drift = Math.min(92, Math.max(0, window.scrollY * 0.018));
-      root.style.setProperty('--story-grid-shift', `${-drift}px`);
-      root.style.setProperty('--story-orb-shift', `${drift * 0.46}px`);
+      if (!compactViewport) {
+        const drift = Math.min(92, Math.max(0, window.scrollY * 0.018));
+        root.style.setProperty('--story-grid-shift', `${-drift}px`);
+        root.style.setProperty('--story-orb-shift', `${drift * 0.46}px`);
+      }
       updateRevealProgress();
     }
     if (pageProgress) {

@@ -2,9 +2,9 @@
 let _analiticaRenderToken = 0;
 const RANK_CARREIRA_ORDEM = ['D', 'C', 'B', 'A', 'S', 'SS'];
 const RANK_CARREIRA_IMAGENS = {
-  D: 'assets/images/ranks/rank-d.png', C: 'assets/images/ranks/rank-c.png',
-  B: 'assets/images/ranks/rank-b.png', A: 'assets/images/ranks/rank-a.png',
-  S: 'assets/images/ranks/rank-s.png', SS: 'assets/images/ranks/rank-ss.png',
+  D: 'assets/images/ranks/rank-d.webp', C: 'assets/images/ranks/rank-c.webp',
+  B: 'assets/images/ranks/rank-b.webp', A: 'assets/images/ranks/rank-a.webp',
+  S: 'assets/images/ranks/rank-s.webp', SS: 'assets/images/ranks/rank-ss.webp',
 };
 const FAIXAS_XP_CARREIRA = [
   { rank: 'D', minimo: 0 }, { rank: 'C', minimo: 3000 },

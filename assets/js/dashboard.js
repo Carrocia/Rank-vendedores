@@ -44,18 +44,18 @@ function calcularTiersIndividuais(vendedorId, tipo, metasIndividuais, vendasMesP
 }
 
 const PODIUM_FRAME_ASSETS = {
-  1: 'assets/images/ranking/moldura-1-lugar.png',
-  2: 'assets/images/ranking/moldura-2-lugar.png',
-  3: 'assets/images/ranking/moldura-3-lugar.png',
+  1: 'assets/images/ranking/moldura-1-lugar.webp',
+  2: 'assets/images/ranking/moldura-2-lugar.webp',
+  3: 'assets/images/ranking/moldura-3-lugar.webp',
 };
 const PODIUM_TIER_ASSETS = {
-  m1: 'assets/images/ranking/meta-m1.png',
-  m2: 'assets/images/ranking/meta-m2.png',
-  m3: 'assets/images/ranking/meta-m3.png',
+  m1: 'assets/images/ranking/meta-m1.webp',
+  m2: 'assets/images/ranking/meta-m2.webp',
+  m3: 'assets/images/ranking/meta-m3.webp',
 };
 const LIST_TIER_ASSETS = {
   ...PODIUM_TIER_ASSETS,
-  naoAtingida: 'assets/images/ranking/meta-nao-atingida.png',
+  naoAtingida: 'assets/images/ranking/meta-nao-atingida.webp',
 };
 const META_M2_EXTERNO_VENDAS = 14;
 

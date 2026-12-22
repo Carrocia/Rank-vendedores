@@ -290,7 +290,23 @@ function adm_unlockBackgroundScrollIfClosed() {
   }
 }
 
-function adm_showLogin() {
+let _adminStylesPromise = null;
+function carregarEstilosSobDemanda(id) {
+  const link = document.getElementById(id);
+  if (!link || link.dataset.loaded === 'true') return Promise.resolve();
+  if (_adminStylesPromise && id === 'adm-styles') return _adminStylesPromise;
+  const promise = new Promise(resolve => {
+    link.addEventListener('load', () => { link.dataset.loaded = 'true'; resolve(); }, { once: true });
+    link.addEventListener('error', () => resolve(), { once: true });
+    if (link.dataset.href) link.href = link.dataset.href;
+    link.media = 'all';
+  });
+  if (id === 'adm-styles') _adminStylesPromise = promise;
+  return promise;
+}
+
+async function adm_showLogin() {
+  await carregarEstilosSobDemanda('adm-styles');
   adm_lockBackgroundScroll();
   const overlay = document.getElementById('adm-login-overlay');
   overlay.classList.remove('is-closing');
@@ -320,8 +336,9 @@ function carregarLibsAdmin() {
   fontes.href = 'https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Dancing+Script:wght@600;700&display=swap';
   fontes.onload = () => { try { document.fonts.load('700 20px Manrope'); document.fonts.load('700 20px "Dancing Script"'); } catch (e) {} };
   document.head.appendChild(fontes);
+  const estilosCard = carregarEstilosSobDemanda('status-card-styles');
   const CDN = 'https://cdn.jsdelivr.net/npm/';
-  _libsAdminPromise = Promise.all([
+  _libsAdminPromise = Promise.all([estilosCard,
     addScript(CDN + 'exceljs@4.4.0/dist/exceljs.min.js'),
     addScript(CDN + 'jspdf@2.5.1/dist/jspdf.umd.min.js').then(() => addScript(CDN + 'jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js')),
     addScript(CDN + 'html2canvas@1.4.1/dist/html2canvas.min.js'),

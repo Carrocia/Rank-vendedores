@@ -1604,3 +1604,28 @@
   .mobile-public-nav { box-shadow: 0 -8px 28px rgba(0,0,0,.25); }
   .mobile-public-nav button { font-size: .62rem; }
 }
+
+/* Evita blur excessivo em GPUs móveis sem mudar a composição dos cards. */
+@media (max-width:760px) {
+  .bg-fx .orb { filter: blur(34px); }
+  .public-section-nav,
+  .ranking-panel,
+  .goal-card,
+  .conquista-card,
+  .mural-card,
+  .opa-summary-card {
+    -webkit-backdrop-filter: blur(7px);
+    backdrop-filter: blur(7px);
+  }
+}
+
+/* Mantém os overlays administrativos ocultos enquanto o CSS ADM ainda não foi solicitado. */
+.adm-overlay { display: none; }
+.adm-overlay.active { display: flex; }
+.adm-icon-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+#adm-trigger {
+  position: fixed; right: 28px; bottom: 28px; z-index: 500;
+  padding: 8px 14px; border: 1px solid rgba(255,255,255,.15); border-radius: 50px;
+  background: rgba(255,255,255,.07); color: var(--text-muted); font: 700 .72rem 'Poppins',sans-serif;
+  letter-spacing: 1.5px; text-transform: uppercase; cursor: pointer; backdrop-filter: blur(8px);
+}
