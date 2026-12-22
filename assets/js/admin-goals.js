@@ -784,6 +784,8 @@ document.getElementById('adm-login-form').addEventListener('submit', async event
   try {
     await loginAdmin(email, password);
     btn.textContent = 'Carregando painel…';
+    if (progressEl) progressEl.textContent = 'Preparando os recursos do painel…';
+    await carregarModulosAdmin();
     if (progressEl) progressEl.textContent = 'Sincronizando os dados da regional…';
     // Recarrega vendas com a view security_invoker para que as políticas
     // regionais do administrador se apliquem também aos dados do painel.
@@ -801,7 +803,9 @@ document.getElementById('adm-login-form').addEventListener('submit', async event
     await painelPronto;
     document.getElementById('adm-user-info').innerHTML = `<svg class="adm-icon adm-icon--small" aria-hidden="true"><use href="#adm-icon-user"></use></svg><span>${email}</span>`;
   } catch (err) {
-    errEl.textContent = err.message.includes('permissão')
+    errEl.textContent = err.message.includes('módulo administrativo')
+      ? 'Não foi possível preparar o painel. Verifique sua conexão e tente novamente.'
+      : err.message.includes('permissão')
       ? err.message
       : err.message.includes('não inicializado')
         ? 'Preencha SUPABASE_URL e SUPABASE_ANON_KEY no código antes de usar o login.'

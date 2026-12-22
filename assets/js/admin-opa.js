@@ -106,7 +106,7 @@
     }
   }
 
-  document.addEventListener('DOMContentLoaded', () => {
+  function initializeAdminOpa() {
     const monthInput = $('#opa-admin-month');
     if (!monthInput) return;
     monthInput.value = monthNow();
@@ -115,5 +115,7 @@
     document.addEventListener('adm:sectionchange', event => {
       if (event.detail?.sectionId === 'opa') loadMonth();
     });
-  });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initializeAdminOpa, { once: true });
+  else initializeAdminOpa();
 })();

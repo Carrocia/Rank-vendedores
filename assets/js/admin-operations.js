@@ -144,7 +144,7 @@ async function gerarResumoMensalFilial(evt) {
 
   try {
     if (typeof html2canvas === 'undefined') {
-      await carregarLibsAdmin();
+      await carregarLibsAdmin(['imagem', 'fontes', 'cards']);
       if (typeof html2canvas === 'undefined') throw new Error('Não foi possível carregar o gerador de imagens. Tente novamente.');
     }
 
@@ -272,7 +272,7 @@ async function baixarCardsStatusZip(evt) {
 
   try {
     if (status) status.textContent = 'Preparando gerador de imagens…';
-    if (typeof html2canvas === 'undefined' || typeof JSZip === 'undefined') await carregarLibsAdmin();
+    if (typeof html2canvas === 'undefined' || typeof JSZip === 'undefined') await carregarLibsAdmin(['imagem', 'zip', 'fontes', 'cards']);
     if (typeof html2canvas === 'undefined' || typeof JSZip === 'undefined') {
       throw new Error('Não foi possível carregar as bibliotecas necessárias para criar o ZIP.');
     }

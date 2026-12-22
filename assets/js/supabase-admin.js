@@ -1525,7 +1525,7 @@ async function lerArquivoRelatorioRenovacao(file) {
   let matriz;
   if (extensao === 'csv') matriz = separarCsvRenovacao(await file.text());
   else if (extensao === 'xlsx') {
-    await carregarLibsAdmin();
+    await carregarLibsAdmin(['excel']);
     if (typeof ExcelJS === 'undefined') throw new Error('Não foi possível carregar a biblioteca para ler Excel. Salve o relatório como CSV e tente novamente.');
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(await file.arrayBuffer());

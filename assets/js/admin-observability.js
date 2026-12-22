@@ -205,8 +205,20 @@
     });
   }
 
+  function renderClientSupabaseTiming() {
+    const entries = (window.performance?.getEntriesByType?.('resource') || [])
+      .filter(entry => /\.supabase\.co\/(?:rest|auth|functions)\/v1\//i.test(entry.name));
+    const measured = entries.map(entry => Number(entry.duration)).filter(duration => Number.isFinite(duration) && duration > 0);
+    putText('obs-supabase-count', entries.length.toLocaleString('pt-BR'));
+    putText('obs-supabase-average', measured.length
+      ? `${Math.round(measured.reduce((sum, duration) => sum + duration, 0) / measured.length)} ms`
+      : 'Indisponível');
+    putText('obs-supabase-slow', measured.filter(duration => duration >= 1000).length.toLocaleString('pt-BR'));
+  }
+
   async function loadDashboard() {
     if (!window.OBSERVABILITY_OWNER_ACTIVE || !window._supabase) return;
+    renderClientSupabaseTiming();
     const status = document.getElementById('obs-status');
     if (status) { status.textContent = 'Atualizando dados…'; status.classList.remove('is-error'); }
     try {

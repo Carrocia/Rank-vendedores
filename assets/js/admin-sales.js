@@ -314,37 +314,80 @@ async function adm_showLogin() {
   document.getElementById('adm-login-error').classList.remove('visible');
 }
 
+let _adminModulesPromise = null;
+function carregarModulosAdmin() {
+  if (_adminModulesPromise) return _adminModulesPromise;
+  const scripts = [
+    'assets/js/admin-reports.js?v=20261215-lazy-init-v1',
+    'assets/js/admin-analytics.js?v=20261215-lazy-init-v1',
+    'assets/js/admin-schedule.js?v=20261215-lazy-tools-v1',
+    'assets/js/admin-operations.js?v=20261215-lazy-tools-v1',
+    'assets/js/admin-opa.js?v=20261215-lazy-init-v1',
+    'assets/js/admin-celebrations.js?v=20261215-lazy-tools-v1',
+    'assets/js/ixc-import.js?v=20261208-friendly-errors-v1',
+  ];
+  _adminModulesPromise = Promise.all(scripts.map(src => new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = src;
+    script.async = false;
+    script.onload = resolve;
+    script.onerror = () => reject(new Error('Não foi possível carregar um módulo administrativo.'));
+    document.head.appendChild(script);
+  }))).catch(error => {
+    _adminModulesPromise = null;
+    throw error;
+  });
+  return _adminModulesPromise;
+}
+
 function adm_hideLogin() {
   const overlay = document.getElementById('adm-login-overlay');
   overlay.classList.remove('active', 'is-closing');
   adm_unlockBackgroundScrollIfClosed();
 }
 
-// Bibliotecas e fontes usadas só pelo ADM (exportar Excel/PDF e gerar imagens).
-// Carregam quando o painel abre — quem só visita o ranking nunca baixa isso.
-let _libsAdminPromise = null;
-function carregarLibsAdmin() {
-  if (_libsAdminPromise) return _libsAdminPromise;
-  const addScript = src => new Promise((resolve, reject) => {
-    const el = document.createElement('script');
-    el.src = src; el.onload = resolve;
-    el.onerror = () => reject(new Error('Falha ao carregar ' + src));
-    document.head.appendChild(el);
+// Ferramentas pesadas entram apenas quando a ação correspondente é usada.
+const _adminLibPromises = new Map();
+function carregarScriptAdmin(key, src, isReady) {
+  if (isReady()) return Promise.resolve();
+  if (_adminLibPromises.has(key)) return _adminLibPromises.get(key);
+  const promise = new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = src;
+    script.onload = resolve;
+    script.onerror = () => reject(new Error('Falha ao carregar a ferramenta de exportação.'));
+    document.head.appendChild(script);
+  }).catch(error => { _adminLibPromises.delete(key); throw error; });
+  _adminLibPromises.set(key, promise);
+  return promise;
+}
+let _adminFontsPromise = null;
+function carregarFontesCardsAdmin() {
+  if (_adminFontsPromise) return _adminFontsPromise;
+  _adminFontsPromise = new Promise(resolve => {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = 'https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Dancing+Script:wght@600;700&display=swap';
+    link.onload = () => { try { document.fonts.load('700 20px Manrope'); document.fonts.load('700 20px "Dancing Script"'); } catch (_) {} resolve(); };
+    link.onerror = resolve;
+    document.head.appendChild(link);
   });
-  const fontes = document.createElement('link');
-  fontes.rel = 'stylesheet';
-  fontes.href = 'https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Dancing+Script:wght@600;700&display=swap';
-  fontes.onload = () => { try { document.fonts.load('700 20px Manrope'); document.fonts.load('700 20px "Dancing Script"'); } catch (e) {} };
-  document.head.appendChild(fontes);
-  const estilosCard = carregarEstilosSobDemanda('status-card-styles');
+  return _adminFontsPromise;
+}
+async function carregarLibsAdmin(necessarias = ['excel', 'pdf', 'imagem', 'zip']) {
   const CDN = 'https://cdn.jsdelivr.net/npm/';
-  _libsAdminPromise = Promise.all([estilosCard,
-    addScript(CDN + 'exceljs@4.4.0/dist/exceljs.min.js'),
-    addScript(CDN + 'jspdf@2.5.1/dist/jspdf.umd.min.js').then(() => addScript(CDN + 'jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js')),
-    addScript(CDN + 'html2canvas@1.4.1/dist/html2canvas.min.js'),
-    addScript(CDN + 'jszip@3.10.1/dist/jszip.min.js'),
-  ]).catch(err => { console.error('[carregarLibsAdmin]', err); _libsAdminPromise = null; });
-  return _libsAdminPromise;
+  const tarefas = [];
+  for (const nome of new Set(necessarias)) {
+    if (nome === 'excel') tarefas.push(carregarScriptAdmin('excel', CDN + 'exceljs@4.4.0/dist/exceljs.min.js', () => typeof ExcelJS !== 'undefined'));
+    if (nome === 'pdf') tarefas.push(carregarScriptAdmin('pdf', CDN + 'jspdf@2.5.1/dist/jspdf.umd.min.js', () => Boolean(window.jspdf?.jsPDF)).then(() =>
+      carregarScriptAdmin('pdf-table', CDN + 'jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js', () => Boolean(window.jspdf?.jsPDF?.API?.autoTable))));
+    if (nome === 'imagem') tarefas.push(carregarScriptAdmin('imagem', CDN + 'html2canvas@1.4.1/dist/html2canvas.min.js', () => typeof html2canvas !== 'undefined'));
+    if (nome === 'zip') tarefas.push(carregarScriptAdmin('zip', CDN + 'jszip@3.10.1/dist/jszip.min.js', () => typeof JSZip !== 'undefined'));
+    if (nome === 'cards') tarefas.push(carregarEstilosSobDemanda('status-card-styles'));
+    if (nome === 'fontes') tarefas.push(carregarFontesCardsAdmin());
+  }
+  try { await Promise.all(tarefas); }
+  catch (err) { console.error('[carregarLibsAdmin]', err); throw err; }
 }
 
 async function adm_showPanel() {
@@ -359,7 +402,6 @@ async function adm_showPanel() {
     painelOverlay.scrollTo({ top: 0, left: 0, behavior: 'auto' });
     painelConteudo?.scrollTo({ top: 0, left: 0, behavior: 'auto' });
   });
-  carregarLibsAdmin();
   // data padrão no formulário = hoje
   const hoje = new Date().toISOString().split('T')[0];
   const dataEl = document.getElementById('venda-data');
@@ -1782,7 +1824,7 @@ async function gerarStatusVendedor(slug, evt, options = {}) {
   const textoOriginalBtn = btn ? btn.textContent : null;
   if (btn) { btn.disabled = true; btn.textContent = 'Gerando...'; }
   try {
-    if (typeof html2canvas === 'undefined') { carregarLibsAdmin(); showToast('Biblioteca de imagem ainda carregando — aguarde alguns segundos e tente de novo.', 'error'); return; }
+    if (typeof html2canvas === 'undefined') await carregarLibsAdmin(['imagem', 'fontes', 'cards']);
     if (document.fonts?.ready) await document.fonts.ready;
     const canvas = await html2canvas(document.getElementById('sc-card'), {
       backgroundColor: null,

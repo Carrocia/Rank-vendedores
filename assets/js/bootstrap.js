@@ -159,13 +159,13 @@
       neve.setAttribute('aria-hidden', 'true');
       decor.appendChild(neve);
       decor.appendChild(imagemNatal('arvore.png', 'natal-arvore'));
-      decor.appendChild(imagemNatal('presente.png', 'natal-presente'));
+      decor.appendChild(imagemNatal('presente.webp', 'natal-presente'));
       document.body.appendChild(decor);
       var logo = document.querySelector('.header-logo');
       if (logo) logo.appendChild(imagemNatal('gorro.png', 'natal-gorro'));
       var painel = document.querySelector('.hero-panel');
       if (painel) {
-        painel.appendChild(imagemNatal('guirlanda.png', 'natal-guirlanda'));
+        painel.appendChild(imagemNatal('guirlanda.webp', 'natal-guirlanda'));
       }
       agendarTreno();
     }

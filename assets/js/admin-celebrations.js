@@ -223,7 +223,7 @@ async function gerarImagemCelebracao() {
     const { slug, metaInfo, vendedorMes, contexto } = obterDadosCelebracaoSelecionada();
     configurarBotoesCelebracao(true, 'Preparando a imagem…');
     await preencherCardCelebracao(slug, metaInfo, vendedorMes, contexto);
-    if (typeof html2canvas === 'undefined') await carregarLibsAdmin();
+    if (typeof html2canvas === 'undefined') await carregarLibsAdmin(['imagem', 'fontes', 'cards']);
     if (typeof html2canvas === 'undefined') throw new Error('Não foi possível carregar o gerador de imagens. Tente novamente.');
     if (document.fonts?.ready) await document.fonts.ready;
     const canvas = await html2canvas(document.getElementById('gf-card'), {
@@ -402,9 +402,7 @@ async function gerarDestaqueDoMes(slug, evt) {
   if (btn) { btn.disabled = true; btn.textContent = 'Gerando imagem...'; }
   try {
     if (typeof html2canvas === 'undefined') {
-      carregarLibsAdmin(); showToast('Biblioteca de imagem ainda carregando — aguarde alguns segundos e tente de novo.', 'error');
-      if (btn) { btn.disabled = false; btn.textContent = textoOriginalBtn; }
-      return;
+      await carregarLibsAdmin(['imagem', 'fontes', 'cards']);
     }
 
     if (document.fonts?.ready) await document.fonts.ready;

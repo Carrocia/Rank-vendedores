@@ -283,7 +283,8 @@ function inicializarSeletoresMesADM() {
   }
 }
 window.atualizarSeletorMesADM = atualizarSeletorMesADM;
-document.addEventListener('DOMContentLoaded', inicializarSeletoresMesADM);
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', inicializarSeletoresMesADM, { once: true });
+else inicializarSeletoresMesADM();
 
 function chaveMesPeriodo(mes) { return `${Number(mes?.ano)}-${String(Number(mes?.mesNum)).padStart(2, '0')}`; }
 
@@ -1148,7 +1149,7 @@ async function gerarRelatorioAnaliticoPDF(evt, opcoes = {}) {
     botao.textContent = 'Preparando relatório…';
   }
   try {
-    if (typeof window.jspdf === 'undefined' || !window.jspdf.jsPDF) await carregarLibsAdmin();
+    if (typeof window.jspdf === 'undefined' || !window.jspdf.jsPDF) await carregarLibsAdmin(['pdf']);
     if (typeof window.jspdf === 'undefined' || !window.jspdf.jsPDF) throw new Error('A biblioteca de PDF não carregou. Tente novamente.');
 
     const contexto = contextoAnaliticaSelecionado();
@@ -2008,7 +2009,7 @@ async function gerarRelatorioGerencialRegionalPDF(evt) {
   botao.textContent = 'Preparando relatório…';
   try {
     if (!window.ADMIN_AUTENTICADO || !window.FILIAL_ATUAL_ID) throw new Error('Entre no painel de uma regional para gerar este relatório.');
-    if (typeof window.jspdf === 'undefined' || !window.jspdf.jsPDF) await carregarLibsAdmin();
+    if (typeof window.jspdf === 'undefined' || !window.jspdf.jsPDF) await carregarLibsAdmin(['pdf']);
     if (typeof window.jspdf === 'undefined' || !window.jspdf.jsPDF) throw new Error('A biblioteca de PDF não carregou. Tente novamente.');
 
     const chave = seletor.value;
@@ -2663,7 +2664,7 @@ async function gerarFichaAnalitica(evt, opcoes = {}) {
   if (btn && !opcoes.silent) { btn.disabled = true; btn.textContent = 'Gerando ficha…'; }
   try {
     if (!opcoes.skipRender) await renderizarPerfilAnalitico(undefined, { quiet: Boolean(opcoes.quiet) });
-    if (typeof html2canvas === 'undefined') await carregarLibsAdmin();
+    if (typeof html2canvas === 'undefined') await carregarLibsAdmin(['imagem']);
     if (typeof html2canvas === 'undefined') throw new Error('A biblioteca de imagem não carregou.');
     if (document.fonts?.ready) await document.fonts.ready;
     await Promise.all([...document.querySelectorAll('#an-card img')].map(img => img.decode?.().catch(() => {}) || Promise.resolve()));
@@ -2711,7 +2712,7 @@ async function exportarAnaliticaEquipe(tipo, evt) {
 
   try {
     if (status) status.textContent = 'Carregando os geradores…';
-    await carregarLibsAdmin();
+    await carregarLibsAdmin(tipo === 'pdf' ? ['pdf', 'zip'] : ['imagem', 'zip']);
     if (typeof JSZip === 'undefined') throw new Error('Não foi possível carregar o compactador de arquivos.');
     if (tipo === 'pdf' && !window.jspdf?.jsPDF) throw new Error('Não foi possível carregar o gerador de PDF.');
     if (tipo === 'png' && typeof html2canvas === 'undefined') throw new Error('Não foi possível carregar o gerador de imagens.');

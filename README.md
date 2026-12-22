@@ -8,7 +8,7 @@ Versão organizada para publicação como site estático no GitHub Pages.
 - `assets/css/`: estilos do site, painel administrativo e cards.
 - `assets/js/`: scripts carregados na ordem declarada no HTML.
 
-As imagens que já faziam parte da página foram mantidas incorporadas ao HTML e aos dados para preservar a aparência atual.
+As imagens usadas pela página ficam em `assets/images/`. Fotos de perfil e artes são carregadas como arquivos separados para reduzir o JavaScript inicial; artes de ranking e decoração sazonal usam WebP quando suportado.
 
 ## Criar contas administrativas regionais
 

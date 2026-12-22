@@ -521,12 +521,14 @@ function obterFiltrosAplicadosTexto() {
 // usado nos relatórios exportados em Excel para ficar com a cara da empresa.
 const RELATORIO_EXCEL_LOGO = document.querySelector('.header-logo .logo-light').src; // mesma imagem do cabeçalho (1 cópia só)
 // logos dos cards de imagem (status, destaque, celebração): usam a imagem do cabeçalho
-document.addEventListener('DOMContentLoaded', () => {
+function inicializarLogosDosCardsAdmin() {
   document.querySelectorAll('img[data-logo]').forEach(img => {
     const fonte = document.querySelector('.header-logo .logo-' + img.dataset.logo);
     if (fonte) img.src = fonte.src;
   });
-});
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', inicializarLogosDosCardsAdmin, { once: true });
+else inicializarLogosDosCardsAdmin();
 
 // ── Helpers de estilo do Excel (cores da marca, bordas, preenchimentos) ──
 // v2: visual mais sóbrio — sem emoji nos títulos, degradê de verdade na
@@ -637,7 +639,7 @@ function excelBordaExterna(ws, r1, r2, c1, c2, cor) {
 }
 
 async function exportarRelatorioExcel() {
-  if (typeof ExcelJS === 'undefined') { carregarLibsAdmin(); showToast('Biblioteca de Excel ainda carregando — aguarde alguns segundos e tente de novo.', 'error'); return; }
+  if (typeof ExcelJS === 'undefined') await carregarLibsAdmin(['excel']);
   const linhas = _relatorioState.linhas;
   if (!linhas.length) { showToast('Nenhuma venda para exportar.', 'warning'); return; }
 
@@ -857,8 +859,8 @@ function desenharFundoRelatorioPDF(doc) {
   doc.rect(0, 72, 210, 205, 'F');
 }
 
-function exportarRelatorioPDF() {
-  if (typeof window.jspdf === 'undefined') { carregarLibsAdmin(); showToast('Biblioteca de PDF ainda carregando — aguarde alguns segundos e tente de novo.', 'error'); return; }
+async function exportarRelatorioPDF() {
+  if (typeof window.jspdf === 'undefined') await carregarLibsAdmin(['pdf']);
   const linhas = _relatorioState.linhas;
   if (!linhas.length) { showToast('Nenhuma venda para exportar.', 'warning'); return; }
 

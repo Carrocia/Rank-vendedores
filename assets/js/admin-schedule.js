@@ -858,7 +858,7 @@
 
   async function buildPdf(kind = 'individual') {
     if (!schedule || !schedule.people.length) return null;
-    if (!window.jspdf?.jsPDF && typeof carregarLibsAdmin === 'function') await carregarLibsAdmin();
+    if (!window.jspdf?.jsPDF && typeof carregarLibsAdmin === 'function') await carregarLibsAdmin(['pdf']);
     const JsPDF = window.jspdf?.jsPDF;
     if (!JsPDF) throw new Error('O gerador de PDF ainda não está disponível. Tente novamente em instantes.');
     const rowsPerPage = 7;
@@ -881,7 +881,7 @@
   }
 
   async function buildIndividualZip(monthSlug) {
-    if ((!window.jspdf?.jsPDF || typeof JSZip === 'undefined') && typeof carregarLibsAdmin === 'function') await carregarLibsAdmin();
+    if ((!window.jspdf?.jsPDF || typeof JSZip === 'undefined') && typeof carregarLibsAdmin === 'function') await carregarLibsAdmin(['pdf', 'zip']);
     if (!window.jspdf?.jsPDF) throw new Error('O gerador de PDF ainda não está disponível. Tente novamente.');
     if (typeof JSZip === 'undefined') throw new Error('O compactador de arquivos ainda não está disponível. Tente novamente.');
     const zip = new JSZip();
