@@ -15,6 +15,7 @@ async function saveVenda(dados) {
       numero_venda: dados.numero_venda,
       observacao: dados.observacao || null,
       fora_filial: dados.fora_filial === true,
+      ...(dados.importacao_ixc_lote_id ? { importacao_ixc_lote_id: dados.importacao_ixc_lote_id } : {}),
     }])
     .select()
     .single();
@@ -321,10 +322,10 @@ function carregarModulosAdmin() {
     'assets/js/admin-reports.js?v=20261215-lazy-init-v1',
     'assets/js/admin-analytics.js?v=20261215-lazy-init-v1',
     'assets/js/admin-schedule.js?v=20261215-lazy-tools-v1',
-    'assets/js/admin-operations.js?v=20261215-lazy-tools-v1',
+    'assets/js/admin-operations.js?v=20261217-actions-search-v1',
     'assets/js/admin-opa.js?v=20261215-lazy-init-v1',
     'assets/js/admin-celebrations.js?v=20261215-lazy-tools-v1',
-    'assets/js/ixc-import.js?v=20261208-friendly-errors-v1',
+    'assets/js/ixc-import.js?v=20261217-ixc-smart-history-v1',
   ];
   _adminModulesPromise = Promise.all(scripts.map(src => new Promise((resolve, reject) => {
     const script = document.createElement('script');

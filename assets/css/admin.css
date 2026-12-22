@@ -4,6 +4,28 @@
    ranking público. Tudo prefixado com .adm-
    ═══════════════════════════════════════════════════════════════ */
 .adm-icon-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+.adm-quick-search { position: relative; z-index: 30; width: min(100%, 520px); margin: 0 0 18px auto; }
+.adm-quick-search-field { display:flex; align-items:center; gap:10px; min-height:44px; padding:0 12px; border:1px solid var(--border); border-radius:12px; background:var(--surface-solid); color:var(--text-muted); }
+.adm-quick-search-field:focus-within { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-glow); }
+.adm-quick-search-field .adm-icon { color:var(--accent); width:17px; }
+.adm-quick-search-field input { flex:1; min-width:0; border:0; outline:0; background:transparent; color:var(--text); font:inherit; }
+.adm-quick-search-field kbd { padding:3px 6px; border:1px solid var(--border); border-radius:5px; color:var(--text-muted); font-size:.68rem; white-space:nowrap; }
+.adm-quick-search-results { position:absolute; inset:calc(100% + 7px) 0 auto; max-height:min(55vh,420px); overflow:auto; padding:6px; border:1px solid var(--border); border-radius:12px; background:var(--surface-solid); box-shadow:0 18px 48px rgba(0,0,0,.28); }
+.adm-quick-search-results[hidden] { display:none; }
+.adm-quick-search-result { display:flex; align-items:center; gap:10px; width:100%; padding:10px; border:0; border-radius:8px; background:transparent; color:var(--text); text-align:left; cursor:pointer; }
+.adm-quick-search-result:hover,.adm-quick-search-result:focus-visible { outline:0; background:var(--surface-hover); }
+.adm-quick-search-result span { display:grid; gap:2px; min-width:0; }
+.adm-quick-search-result small { color:var(--text-muted); }
+.adm-quick-search-empty { padding:12px; color:var(--text-muted); font-size:.84rem; }
+.ixc-import-history-card { margin-top:18px; }
+.ixc-import-history-heading { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; margin-bottom:14px; }
+.ixc-import-history-heading h2 { margin:4px 0; }
+.ixc-import-history-heading p { margin:0; color:var(--text-muted); }
+@media (max-width: 720px) {
+  .adm-quick-search { width:100%; margin-bottom:14px; }
+  .adm-quick-search-field kbd { display:none; }
+  .ixc-import-history-heading { flex-direction:column; }
+}
 .adm-icon { display: inline-block; width: 18px; height: 18px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; }
 .adm-icon--small { width: 15px; height: 15px; }
 .adm-title-icon { display: inline-flex; align-items: center; margin-right: 7px; color: var(--accent); vertical-align: -3px; }
@@ -804,7 +826,7 @@ body.an-modal-open { overflow:hidden; }
 .adm-dashboard-status { color: var(--text-muted); font-size: .72rem; font-weight: 700; }
 .adm-dashboard-status.is-clear { color: #34d399; }
 .adm-dashboard-status.is-attention { color: #fbbf24; }
-.adm-dashboard-attention-items { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.adm-dashboard-attention-items { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; }
 .adm-dashboard-attention-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; padding: 12px 14px; border: 1px solid rgba(255,255,255,.075); border-radius: 11px; background: rgba(7,9,15,.3); }
 .adm-dashboard-attention-item > div { display: grid; gap: 3px; min-width: 0; }
 .adm-dashboard-attention-item.is-pending { border-color: rgba(251,191,36,.28); }

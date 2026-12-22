@@ -32,7 +32,7 @@
 <!-- Bibliotecas de exportação (Excel, PDF e imagem): carregadas sob demanda quando o painel ADM abre — ver carregarLibsAdmin() -->
 <link rel="stylesheet" href="assets/css/site.css?v=20261215-mobile-performance-v1">
 
-  <link rel="stylesheet" id="adm-styles" data-href="assets/css/admin.css?v=20261215-lazy-admin-v2" media="not all" data-load-on-demand="true">
+  <link rel="stylesheet" id="adm-styles" data-href="assets/css/admin.css?v=20261217-search-history-v1" media="not all" data-load-on-demand="true">
 <link rel="stylesheet" href="assets/css/modern-redesign.css?v=20261208-product-system-v1">
 
 <!-- ═══════════════════════════════════════════════════════════════
@@ -50,6 +50,7 @@
 <div class="page-scroll-progress" id="pageScrollProgress" aria-hidden="true"></div>
 
 <svg class="adm-icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+  <symbol id="adm-icon-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></symbol>
   <symbol id="adm-icon-dashboard" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="11" width="7" height="10" rx="1.5"/><rect x="3" y="14" width="8" height="7" rx="1.5"/></symbol>
   <symbol id="adm-icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="adm-icon-plug" viewBox="0 0 24 24"><path d="M9 7v5m6-5v5M7 12h10v2a5 5 0 0 1-5 5h0a5 5 0 0 1-5-5v-2ZM12 19v3M9 4v3m6-3v3"/></symbol>
@@ -365,7 +366,7 @@
 <script defer src="assets/js/dashboard.js?v=20261215-webp-assets-v1"></script>
   <script defer src="assets/js/supabase-admin.js?v=20261215-lazy-tools-v1"></script>
   <script defer src="assets/js/admin-observability.js?v=20261215-client-timing-v1"></script>
-  <script defer src="assets/js/admin-sales.js?v=20261215-lazy-modules-v3"></script>
+  <script defer src="assets/js/admin-sales.js?v=20261217-import-batches-v1"></script>
   <script defer src="assets/js/admin-goals.js?v=20261215-lazy-modules-v1"></script>
 <!-- ═══════════════════════════════════════════════════════════════
      BOTÃO ADM FLUTUANTE
@@ -476,6 +477,14 @@
 
       <!-- CONTEÚDO -->
       <main class="adm-content">
+        <div class="adm-quick-search" id="adm-quick-search">
+          <label class="adm-quick-search-field" for="adm-quick-search-input">
+            <svg class="adm-icon" aria-hidden="true"><use href="#adm-icon-search"/></svg>
+            <input id="adm-quick-search-input" type="search" placeholder="Buscar vendedor, contrato ou área…" autocomplete="off" aria-expanded="false" aria-controls="adm-quick-search-results">
+            <kbd>Ctrl K</kbd>
+          </label>
+          <div class="adm-quick-search-results" id="adm-quick-search-results" role="listbox" hidden></div>
+        </div>
 
         <!-- ── DASHBOARD ──────────────────────────────────────── -->
         <section class="adm-section active" id="sec-dashboard">
@@ -504,6 +513,10 @@
               <article class="adm-dashboard-attention-item" id="dash-pending-renewals-card">
                 <div><span class="adm-dashboard-attention-label">Conferência de renovações</span><strong id="dash-pending-renewals">—</strong><small id="dash-pending-renewals-note">Plano ou valor aguardando revisão</small></div>
                 <button type="button" class="adm-dashboard-text-action" onclick="adm_navigateTo('renovacoes')">Revisar <span aria-hidden="true">→</span></button>
+              </article>
+              <article class="adm-dashboard-attention-item" id="dash-pending-opa-card">
+                <div><span class="adm-dashboard-attention-label">Resultados Opa do mês</span><strong id="dash-pending-opa">—</strong><small id="dash-pending-opa-note">Conferindo equipe interna participante</small></div>
+                <button type="button" class="adm-dashboard-text-action" onclick="adm_navigateTo('opa')">Abrir Opa <span aria-hidden="true">→</span></button>
               </article>
             </div>
           </section>
@@ -791,6 +804,10 @@
                 <div class="ixc-reconciliation-diff" id="ixc-reconciliation-diff" aria-live="polite" hidden></div>
               </div>
             </div>
+          </div>
+          <div class="adm-form-card ixc-import-history-card">
+            <div class="ixc-import-history-heading"><div><span class="adm-card-eyebrow">RASTREABILIDADE</span><h2>Importações recentes</h2><p>Veja o resultado de cada arquivo. Só lotes íntegros e sem edições posteriores podem ser desfeitos.</p></div><button type="button" class="adm-btn adm-btn-secondary adm-btn-small" id="ixc-import-history-refresh">Atualizar</button></div>
+            <div class="adm-table-wrap"><table class="adm-table"><thead><tr><th>Data</th><th>Arquivo</th><th>Resultado</th><th>Situação</th><th>Ação</th></tr></thead><tbody id="ixc-import-history-body"><tr><td colspan="5" class="adm-empty-state">Abra esta área para carregar o histórico.</td></tr></tbody></table></div>
           </div>
           <div class="adm-form-card ixc-pending-card" id="ixc-pending-card">
             <div class="ixc-pending-heading">

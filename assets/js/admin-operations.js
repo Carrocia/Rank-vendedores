@@ -97,10 +97,12 @@ async function carregarContagensPendentesDashboard(d) {
     if (status) status.textContent = 'Acesse como administrador para consultar as filas';
     return;
   }
-  const [vendas, revisoesImportacao, renovacoes] = await Promise.all([
+  const sellers = (_cache?.vendedores || []).filter(v => v.ativo !== false && String(v.tipo || '').toLowerCase() === 'interno' && v.participa_ranking !== false);
+  const [vendas, revisoesImportacao, renovacoes, resultadosOpa] = await Promise.all([
     window._supabase.from('vendas_conferencia_ixc').select('id', { count: 'exact', head: true }).eq('filial_id', filialId).eq('situacao', 'pendente'),
     window._supabase.from('vendas_importacao_revisao_ixc').select('id', { count: 'exact', head: true }).eq('filial_contexto_id', filialId).eq('situacao', 'pendente'),
     window._supabase.from('renovacoes_registros').select('id', { count: 'exact', head: true }).eq('filial_id', filialId).eq('mes', mes).eq('ano', ano).eq('conferencia_pendente', true),
+    window._supabase.from('opa_resultados_mensais').select('vendedor_id').eq('filial_id', filialId).eq('mes', mes).eq('ano', ano),
   ]);
   if (requestId !== _dashboardPendenciasRequestId) return;
   if (vendas.error) console.warn('[carregarContagensPendentesDashboard] vendas IXC:', vendas.error.message);
@@ -111,16 +113,21 @@ async function carregarContagensPendentesDashboard(d) {
     : Number(vendas.count || 0) + Number(revisoesImportacao.count || 0);
   const detalheVendas = quantidadeVendas == null ? '' : ` (${Number(vendas.count || 0)} ausente(s) do relatório · ${Number(revisoesImportacao.count || 0)} com vínculo pendente)`;
   const quantidadeRenovacoes = renovacoes.error ? null : Number(renovacoes.count || 0);
+  const vendedoresOpaSemResultado = resultadosOpa.error ? null : sellers.filter(seller => !(resultadosOpa.data || []).some(row => String(row.vendedor_id) === String(seller.id))).length;
   renderContagem('dash-pending-sales', 'dash-pending-sales-note', 'dash-pending-sales-card', quantidadeVendas,
     `${fmtDashboard(quantidadeVendas)} item(ns) aguardando revisão${detalheVendas}`);
   renderContagem('dash-pending-renewals', 'dash-pending-renewals-note', 'dash-pending-renewals-card', quantidadeRenovacoes,
     `${fmtDashboard(quantidadeRenovacoes)} renovação(ões) aguardando conferência`);
+  renderContagem('dash-pending-opa', 'dash-pending-opa-note', 'dash-pending-opa-card', vendedoresOpaSemResultado,
+    `${fmtDashboard(vendedoresOpaSemResultado)} colaborador(es) sem resultado Opa lançado`);
   if (status) {
-    status.classList.toggle('is-clear', quantidadeVendas === 0 && quantidadeRenovacoes === 0);
-    status.classList.toggle('is-attention', Number(quantidadeVendas) + Number(quantidadeRenovacoes) > 0);
-    status.textContent = quantidadeVendas == null || quantidadeRenovacoes == null
+    const totaisConhecidos = [quantidadeVendas, quantidadeRenovacoes, vendedoresOpaSemResultado].filter(Number.isFinite);
+    const totalPendencias = totaisConhecidos.reduce((total, item) => total + item, 0);
+    status.classList.toggle('is-clear', totaisConhecidos.length === 3 && totalPendencias === 0);
+    status.classList.toggle('is-attention', totalPendencias > 0);
+    status.textContent = quantidadeVendas == null || quantidadeRenovacoes == null || vendedoresOpaSemResultado == null
       ? 'Não foi possível consultar todas as filas'
-      : quantidadeVendas + quantidadeRenovacoes === 0 ? 'Tudo em dia' : `${quantidadeVendas + quantidadeRenovacoes} item(ns) precisam de revisão`;
+      : totalPendencias === 0 ? 'Tudo em dia' : `${totalPendencias} item(ns) precisam de revisão`;
   }
 }
 
@@ -134,6 +141,81 @@ function contarDiasUteisResumo(inicio, fim) {
   }
   return total;
 }
+
+// Atalho de navegação do painel: áreas, vendedores carregados e contratos.
+(() => {
+  const input = document.getElementById('adm-quick-search-input');
+  const results = document.getElementById('adm-quick-search-results');
+  if (!input || !results) return;
+  const norm = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
+  const sectionButtons = [...document.querySelectorAll('.adm-nav-item[data-section]')];
+  let timer = 0;
+  let sequence = 0;
+  let remoteItems = [];
+  const close = () => { results.hidden = true; input.setAttribute('aria-expanded', 'false'); };
+  const render = () => {
+    const query = norm(input.value.trim());
+    if (!query) { close(); return; }
+    const sections = sectionButtons.filter(button => button.offsetParent !== null && norm(button.textContent).includes(query)).slice(0, 5).map(button => ({
+      kind: 'section', title: button.textContent.trim(), detail: 'Abrir área administrativa', section: button.dataset.section,
+    }));
+    const sellers = (_cache?.vendedores || []).filter(seller => norm(seller.nome).includes(query)).slice(0, 6).map(seller => ({
+      kind: 'seller', title: seller.nome || 'Colaborador', detail: `${seller.tipo === 'externo' ? 'Vendedor externo' : 'Vendedor interno'} · abrir perfil`, id: seller.id,
+    }));
+    const items = [...sections, ...sellers, ...remoteItems].slice(0, 10);
+    results.innerHTML = items.length ? items.map((item, index) => `<button type="button" class="adm-quick-search-result" role="option" data-search-index="${index}"><span><strong>${escapeHtmlText(item.title)}</strong><small>${escapeHtmlText(item.detail)}</small></span></button>`).join('') : '<div class="adm-quick-search-empty">Nenhuma área ou pessoa encontrada.</div>';
+    results.hidden = false;
+    input.setAttribute('aria-expanded', 'true');
+    [...results.querySelectorAll('[data-search-index]')].forEach(button => button.addEventListener('click', () => {
+      const item = items[Number(button.dataset.searchIndex)];
+      if (!item) return;
+      close();
+      if (item.kind === 'section') adm_navigateTo(item.section);
+      else if (item.kind === 'seller') {
+        adm_navigateTo('analitica');
+        const select = document.getElementById('an-vendedor-select');
+        if (select) { select.value = String(item.id); select.dispatchEvent(new Event('change', { bubbles: true })); }
+      } else if (item.kind === 'contract') {
+        adm_navigateTo('nova-venda');
+        const field = document.getElementById('venda-numero-contrato');
+        if (field) { field.value = item.contract; field.focus(); }
+        showToast(`Contrato ${item.contract} localizado: ${item.customer || 'cliente sem nome'}. Confira a listagem de vendas da filial.`, 'info');
+      }
+      input.value = '';
+    }));
+  };
+  input.addEventListener('input', () => {
+    remoteItems = [];
+    render();
+    clearTimeout(timer);
+    const query = input.value.trim();
+    const currentSequence = ++sequence;
+    if (query.length < 3 || !window._supabase || !window.ADMIN_AUTENTICADO) return;
+    timer = setTimeout(async () => {
+      const safe = query.replace(/[^\p{L}\p{N} -]/gu, '').trim();
+      if (safe.length < 3) return;
+      try {
+        const { data, error } = await window._supabase.from('vendas_admin').select('numero_venda, cliente')
+          .or(`numero_venda.ilike.%${safe}%,cliente.ilike.%${safe}%`).limit(5);
+        if (error) throw error;
+        if (currentSequence !== sequence || norm(input.value.trim()) !== norm(query)) return;
+        remoteItems = (data || []).map(row => ({ kind:'contract', title:`Contrato ${row.numero_venda || '—'}`, detail:row.cliente || 'Cliente sem nome', contract:String(row.numero_venda || ''), customer:row.cliente || '' }));
+        render();
+      } catch (error) { console.warn('[Busca administrativa] contratos indisponíveis:', error.message); }
+    }, 240);
+  });
+  input.addEventListener('keydown', event => {
+    if (event.key === 'Escape') close();
+    if (event.key === 'ArrowDown' && !results.hidden) { event.preventDefault(); results.querySelector('button')?.focus(); }
+  });
+  document.addEventListener('keydown', event => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && !event.altKey) {
+      if (!document.getElementById('adm-panel-overlay')?.classList.contains('active')) return;
+      event.preventDefault(); input.focus(); input.select();
+    }
+  });
+  document.addEventListener('click', event => { if (!event.target.closest('#adm-quick-search')) close(); });
+})();
 
 async function gerarResumoMensalFilial(evt) {
   const d = _ultimoProcessado;

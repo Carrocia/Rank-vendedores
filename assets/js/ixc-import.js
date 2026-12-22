@@ -11,6 +11,7 @@ let _analiseIxcEmAndamento = false;
 let _limpezaPendenciasIxcEmAndamento = false;
 let _edicaoVendaPendenteIxc = null;
 let _opcoesEdicaoVendaIxc = { filiais: [], vendedores: [], planos: [], produtos: [], adicionais: [] };
+let _mapeamentosIxcAtuais = { vendedores: new Map(), planos: new Map() };
 
 function mensagemErroIxc(error, fallback) {
   const mensagem = String(error?.message || '').trim();
@@ -96,6 +97,88 @@ function normalizarTextoIxc(valor) {
 function normalizarNomePlanoIxc(valor) {
   return normalizarTextoIxc(valor).replace(/^plano(?: de)?\s+/, '').trim();
 }
+
+async function carregarMapeamentosIxc(filialId) {
+  const vazio = { vendedores: new Map(), planos: new Map() };
+  if (!window._supabase || !Number.isInteger(Number(filialId)) || Number(filialId) <= 0) return vazio;
+  const { data, error } = await window._supabase.from('ixc_mapeamentos_catalogo')
+    .select('tipo, origem_normalizada, entidade_id').eq('filial_contexto_id', Number(filialId));
+  if (error) {
+    if (!['42P01', 'PGRST205'].includes(error.code)) console.warn('[carregarMapeamentosIxc]', error.message);
+    return vazio;
+  }
+  const mapas = { vendedores: new Map(), planos: new Map() };
+  (data || []).forEach(item => {
+    const mapa = item.tipo === 'vendedor' ? mapas.vendedores : item.tipo === 'plano' ? mapas.planos : null;
+    if (mapa && item.origem_normalizada) mapa.set(String(item.origem_normalizada), String(item.entidade_id));
+  });
+  return mapas;
+}
+
+function aplicarMapeamentosIxc(linha, vendedores, planos, mapas) {
+  const codigo = String(linha.ixcVendedorId || '').trim();
+  const vendedorId = mapas?.vendedores?.get(normalizarTextoIxc(codigo));
+  const vendedorMapeado = vendedorId ? vendedores.find(item => String(item.id) === vendedorId && item.ativo !== false) : null;
+  const descricaoPlano = normalizarNomePlanoIxc(linha.descricaoPlano);
+  const planoId = descricaoPlano ? mapas?.planos?.get(descricaoPlano) : null;
+  const planoMapeado = planoId ? planos.find(item => String(item.id) === planoId && item.ativo !== false) : null;
+  return { vendedor: vendedorMapeado || null, plano: planoMapeado || null };
+}
+
+async function salvarMapeamentoCatalogoIxc(tipo, origem, entidadeId) {
+  const filialId = Number(window.FILIAL_ATUAL_ID);
+  const normalizada = tipo === 'vendedor' ? normalizarTextoIxc(origem) : normalizarNomePlanoIxc(origem);
+  if (!['vendedor', 'plano'].includes(tipo) || !normalizada || !Number.isInteger(filialId) || filialId <= 0 || !entidadeId) return;
+  const { error } = await window._supabase.from('ixc_mapeamentos_catalogo').upsert({
+    filial_contexto_id: filialId, tipo, origem_normalizada: normalizada,
+    origem_exibicao: String(origem).trim().slice(0, 240), entidade_id: Number(entidadeId),
+  }, { onConflict: 'filial_contexto_id,tipo,origem_normalizada' });
+  if (error) throw error;
+}
+
+async function carregarHistoricoImportacaoIxc() {
+  const corpo = document.getElementById('ixc-import-history-body');
+  if (!corpo || !window.ADMIN_AUTENTICADO || !window._supabase) return;
+  const filialId = Number(window.FILIAL_ATUAL_ID);
+  if (!Number.isInteger(filialId) || filialId <= 0) return;
+  corpo.innerHTML = '<tr><td colspan="5" class="adm-empty-state">Carregando histórico…</td></tr>';
+  const { data, error } = await window._supabase.from('vendas_importacoes_ixc')
+    .select('id, arquivo_nome, situacao, vendas_registradas, itens_revisao, duplicadas, falhas, pode_desfazer, criado_em')
+    .eq('filial_contexto_id', filialId).order('criado_em', { ascending: false }).limit(12);
+  if (error) {
+    const precisaMigracao = ['42P01', 'PGRST205'].includes(error.code);
+    corpo.innerHTML = `<tr><td colspan="5" class="adm-empty-state">${precisaMigracao ? 'Ative o histórico e os vínculos lembrados executando supabase/ixc-importacoes-inteligentes.sql no Supabase.' : escapeHtmlText(mensagemErroIxc(error, 'Não foi possível carregar o histórico.'))}</td></tr>`;
+    return;
+  }
+  if (!data?.length) { corpo.innerHTML = '<tr><td colspan="5" class="adm-empty-state">Nenhuma importação registrada nesta filial.</td></tr>'; return; }
+  corpo.innerHTML = data.map(item => {
+    const dataHora = item.criado_em ? new Date(item.criado_em).toLocaleString('pt-BR') : '—';
+    const estado = item.situacao === 'desfeita' ? 'Desfeita' : item.situacao === 'parcial' ? 'Concluída com pendências' : item.situacao === 'processando' ? 'Interrompida ou em andamento' : 'Concluída';
+    const resultado = `${Number(item.vendas_registradas || 0)} vendas · ${Number(item.itens_revisao || 0)} em revisão · ${Number(item.duplicadas || 0)} duplicadas${Number(item.falhas || 0) ? ` · ${Number(item.falhas)} falha(s)` : ''}`;
+    return `<tr><td>${escapeHtmlText(dataHora)}</td><td>${escapeHtmlText(item.arquivo_nome || 'Arquivo sem nome')}</td><td>${escapeHtmlText(resultado)}</td><td>${escapeHtmlText(estado)}</td><td>${item.pode_desfazer && item.situacao === 'concluida' ? `<button type="button" class="adm-btn adm-btn-danger adm-btn-small" data-ixc-undo="${escapeHtmlText(item.id)}">Desfazer lote</button>` : '—'}</td></tr>`;
+  }).join('');
+  corpo.querySelectorAll('[data-ixc-undo]').forEach(button => button.addEventListener('click', () => desfazerImportacaoIxc(button.dataset.ixcUndo)));
+}
+
+async function desfazerImportacaoIxc(id) {
+  if (!window.ADMIN_AUTENTICADO || !window._supabase || !id) return;
+  if (!confirm('Desfazer este lote? As vendas originais só serão removidas se continuarem sem alterações e sem adicionais vinculados.')) return;
+  try {
+    const { data, error } = await window._supabase.rpc('desfazer_importacao_ixc', { p_importacao_id: id });
+    if (error) throw error;
+    showToast(`${Number(data || 0)} venda(s) removida(s) do lote com segurança.`, 'success');
+    await carregarDados();
+    await carregarHistoricoImportacaoIxc();
+  } catch (error) {
+    console.error('[desfazerImportacaoIxc]', error);
+    showToast(mensagemErroIxc(error, 'Não foi possível desfazer o lote. Nenhuma alteração foi aplicada.'), 'error');
+  }
+}
+
+document.addEventListener('adm:sectionchange', event => {
+  if (event.detail?.sectionId === 'nova-venda') carregarHistoricoImportacaoIxc();
+});
+document.getElementById('ixc-import-history-refresh')?.addEventListener('click', carregarHistoricoImportacaoIxc);
 
 function tipoPlanoValorVariavelIxc(descricao, plano) {
   const nomes = [descricao, plano?.nome].map(normalizarNomePlanoIxc);
@@ -417,7 +500,6 @@ async function carregarVendedoresComIdIxc() {
   const { data, error } = await window._supabase.from('vendedores')
     .select('id, nome, tipo, filial_id, ixc_vendedor_id, ativo')
     .eq('ativo', true)
-    .not('ixc_vendedor_id', 'is', null)
     .order('filial_id')
     .order('nome');
   if (error) throw error;
@@ -1020,7 +1102,14 @@ async function abrirEdicaoVendaIxc(pendenciaId, vendaId, contratoSugerido = '', 
     if (botaoSalvar) botaoSalvar.hidden = Boolean(revisaoImportacao);
     if (botaoVincular) botaoVincular.textContent = revisaoImportacao?.venda_id ? 'Salvar vínculos da venda' : revisaoImportacao ? 'Corrigir e importar venda' : 'Salvar e vincular contrato';
     renderizarAdicionaisEdicaoIxc(revisaoImportacao ? [] : _opcoesEdicaoVendaIxc.adicionais);
-    _edicaoVendaPendenteIxc = { pendenciaId, vendaId: revisaoImportacao?.venda_id || vendaId, revisaoImportacaoId: revisaoImportacao?.id || null };
+    _edicaoVendaPendenteIxc = {
+      pendenciaId, vendaId: revisaoImportacao?.venda_id || vendaId,
+      revisaoImportacaoId: revisaoImportacao?.id || null,
+      origemIxc: revisaoImportacao ? {
+        vendedor: revisaoImportacao.vendedor_ixc_id || revisaoImportacao.dados_origem?.ixcVendedorId || '',
+        plano: revisaoImportacao.descricao_plano || revisaoImportacao.dados_origem?.descricaoPlano || '',
+      } : null,
+    };
     backdrop.hidden = false;
     document.body.classList.add('adm-modal-open');
     document.getElementById('ixc-edit-numero')?.focus();
@@ -1090,10 +1179,21 @@ async function salvarEdicaoVendaIxc(vincular) {
         p_vincular: vincular,
       });
     if (error) throw error;
+    let mapeamentoSalvo = true;
+    if (edicao.revisaoImportacaoId && edicao.origemIxc) {
+      try {
+        if (edicao.origemIxc.vendedor) await salvarMapeamentoCatalogoIxc('vendedor', edicao.origemIxc.vendedor, dados.vendedor_id);
+        if (edicao.origemIxc.plano) await salvarMapeamentoCatalogoIxc('plano', edicao.origemIxc.plano, dados.plano_id);
+      } catch (mapError) {
+        mapeamentoSalvo = false;
+        console.warn('[salvarEdicaoVendaIxc] Venda corrigida, mas não foi possível memorizar os vínculos IXC:', mapError.message);
+      }
+    }
     fecharEdicaoVendaIxc();
-    showToast(edicao.revisaoImportacaoId
+    showToast((edicao.revisaoImportacaoId
       ? edicao.vendaId ? 'Vínculos da venda atualizados; ela já estava contabilizada.' : 'Linha corrigida e venda importada para os indicadores.'
-      : vincular ? 'Venda corrigida e contrato vinculado.' : 'Correções da venda salvas; ela continua pendente de conferência.', 'success');
+      : vincular ? 'Venda corrigida e contrato vinculado.' : 'Correções da venda salvas; ela continua pendente de conferência.')
+      + (mapeamentoSalvo ? '' : ' O vínculo não foi salvo para as próximas importações.'), mapeamentoSalvo ? 'success' : 'warning');
     await carregarDados();
     await carregarPendenciasIxc();
     await carregarRevisoesImportacaoIxc();
@@ -1206,7 +1306,10 @@ async function analisarImportacaoIxc(event) {
   try {
     if (!window.ADMIN_AUTENTICADO || !window._supabase) throw new Error('Entre no painel administrativo antes de importar vendas.');
     const linhas = analisarCsvIxc(await arquivo.text());
-    const [vendedores, planos, filiais] = await Promise.all([carregarVendedoresComIdIxc(), loadPlanos(), loadFiliais()]);
+    const [vendedores, planos, filiais, mapeamentos] = await Promise.all([
+      carregarVendedoresComIdIxc(), loadPlanos(), loadFiliais(), carregarMapeamentosIxc(Number(window.FILIAL_ATUAL_ID)),
+    ]);
+    _mapeamentosIxcAtuais = mapeamentos;
     const linhasComDestino = linhas.map(linha => {
       const resolucao = resolverFilialDestinoIxc(linha.codigoFilialIxc, filiais, linha.temColunaFilialIxc);
       return { ...linha, filialDestinoId: resolucao.filial?.id ?? null, filialDestinoNome: resolucao.filial?.nome || '', erroFilialDestino: resolucao.erro };
@@ -1223,9 +1326,14 @@ async function analisarImportacaoIxc(event) {
     const vistosNoArquivo = new Set();
     _linhasImportacaoIxc = linhasComDestino.map(linha => {
       const resultado = { ...linha, podeImportar: false, incluir: false, importada: false, duplicada: false, erro: '' };
-      const vendedoresDoCodigo = vendedores.filter(v => String(v.ixc_vendedor_id || '').trim() === linha.ixcVendedorId);
+      const vendedoresDoCodigo = linha.ixcVendedorId
+        ? vendedores.filter(v => String(v.ixc_vendedor_id || '').trim() === linha.ixcVendedorId)
+        : [];
       if (vendedoresDoCodigo.length === 1) resultado.vendedor = vendedoresDoCodigo[0];
       resultado.plano = resolverPlanoIxc(linha.descricaoPlano, planos);
+      const mapeado = aplicarMapeamentosIxc(linha, vendedores, planos, mapeamentos);
+      if (mapeado.vendedor) resultado.vendedor = mapeado.vendedor;
+      if (mapeado.plano) resultado.plano = mapeado.plano;
       resultado.tipoPlanoValorVariavel = tipoPlanoValorVariavelIxc(linha.descricaoPlano, resultado.plano);
       resultado.requerRevisaoValor = Boolean(resultado.tipoPlanoValorVariavel);
       if (normalizarTextoIxc(linha.status) !== 'ativo') { resultado.erro = 'Contrato não está ativo'; return resultado; }
@@ -1239,11 +1347,11 @@ async function analisarImportacaoIxc(event) {
         return resultado;
       }
       if (vistosNoArquivo.has(chaveContrato)) { resultado.duplicada = true; resultado.erro = 'Contrato repetido no CSV; cada contrato pode ser importado uma única vez'; return resultado; }
-      if (!linha.ixcVendedorId || vendedoresDoCodigo.length !== 1) {
+      if (!resultado.vendedor || (!mapeado.vendedor && (!linha.ixcVendedorId || vendedoresDoCodigo.length !== 1))) {
         resultado.vendedorPendente = true;
         resultado.motivoVendedor = vendedoresDoCodigo.length > 1 ? 'ID IXC associado a mais de um vendedor' : 'Vendedor IXC sem cadastro único';
       } else {
-        resultado.vendedor = vendedoresDoCodigo[0];
+        resultado.vendedor ||= vendedoresDoCodigo[0];
       }
       resultado.filialOrigemId = resultado.vendedor?.filial_id || resultado.filialDestinoId || Number(window.FILIAL_ATUAL_ID);
       resultado.filialOrigemNome = filiais.find(f => String(f.id) === String(resultado.filialOrigemId))?.nome || '';
@@ -1299,9 +1407,31 @@ async function confirmarImportacaoIxc() {
   const paraRevisao = _linhasImportacaoIxc.filter(linha => linha.aguardaRevisao && !linha.podeImportarComRevisao && !linha.revisaoSalva && !linha.duplicada);
   if (!selecionadas.length && !paraRevisao.length) { showToast('Não há vendas selecionadas nem linhas incompletas para enviar à revisão.', 'warning'); return; }
   botao.disabled = true;
-  botao.textContent = 'Importando…';
   _importacaoIxcEmAndamento = true;
   atualizarBotaoLimparImportacaoIxc();
+  let loteImportacaoId = null;
+  let historicoIxcDisponivel = true;
+  const arquivoNome = document.getElementById('ixc-csv-file')?.files?.[0]?.name || 'Relatório IXC';
+  try {
+    const { data, error } = await window._supabase.from('vendas_importacoes_ixc').insert({
+      filial_contexto_id: Number(window.FILIAL_ATUAL_ID), arquivo_nome: arquivoNome,
+    }).select('id').single();
+    if (error) throw error;
+    loteImportacaoId = data.id;
+  } catch (error) {
+    console.error('[confirmarImportacaoIxc] início do histórico:', error);
+    if (['42P01', 'PGRST205'].includes(error.code)) {
+      historicoIxcDisponivel = false;
+      showToast('A importação seguirá normalmente. Para ativar histórico e vínculos lembrados, execute supabase/ixc-importacoes-inteligentes.sql no Supabase.', 'warning');
+    } else {
+      showToast(mensagemErroIxc(error, 'Não foi possível iniciar o histórico. Nenhuma venda foi importada.'), 'error');
+      _importacaoIxcEmAndamento = false;
+      atualizarBotaoLimparImportacaoIxc();
+      renderizarPreviaIxc();
+      return;
+    }
+  }
+  botao.textContent = 'Importando…';
   const inputArquivo = document.getElementById('ixc-csv-file');
   if (inputArquivo) inputArquivo.disabled = true;
   let importadas = 0;
@@ -1371,7 +1501,7 @@ async function confirmarImportacaoIxc() {
           linha.enviadaConferenciaValor = true;
           revisoesValor++;
         } else {
-          await saveVenda(dadosVenda);
+          await saveVenda({ ...dadosVenda, importacao_ixc_lote_id: loteImportacaoId });
         }
         linha.importada = true;
         linha.incluir = false;
@@ -1394,8 +1524,27 @@ async function confirmarImportacaoIxc() {
       }
       renderizarPreviaIxc();
     }
-    if (importadas) await carregarDados();
     const revisoesImportadas = paraImportar.filter(linha => linha.importada && (linha.requerRevisaoValor || linha.podeImportarComRevisao));
+    if (loteImportacaoId) {
+      const { data: vendasDoLote, error: vendasDoLoteError } = await window._supabase.from('vendas')
+        .select('id, numero_venda, vendedor_id, plano_id, filial_origem_id, filial_destino_id, data_venda, valor, cliente')
+        .eq('importacao_ixc_lote_id', loteImportacaoId);
+      if (vendasDoLoteError) throw vendasDoLoteError;
+      const snapshots = vendasDoLote || [];
+      const lotePodeDesfazer = snapshots.length > 0 && snapshots.length === importadas && !falhas && !paraRevisao.length && !vinculosPendentes && !revisoesValor;
+      const { error: atualizarLoteError } = await window._supabase.from('vendas_importacoes_ixc').update({
+        situacao: falhas || snapshots.length !== importadas || paraRevisao.length || vinculosPendentes || revisoesValor ? 'parcial' : 'concluida',
+        vendas_registradas: importadas,
+        itens_revisao: linhasEmRevisao + vinculosPendentes + revisoesValor,
+        duplicadas,
+        falhas,
+        pode_desfazer: lotePodeDesfazer,
+        snapshots_vendas: snapshots,
+        finalizado_em: new Date().toISOString(),
+      }).eq('id', loteImportacaoId);
+      if (atualizarLoteError) throw atualizarLoteError;
+    }
+    if (importadas) await carregarDados();
     if (revisoesImportadas.length) {
       const filiaisParaRevisao = new Map(revisoesImportadas.map(linha => [
         String(linha.filialDestinoId),
@@ -1409,8 +1558,15 @@ async function confirmarImportacaoIxc() {
     const mensagemRevisao = vinculosPendentes ? ` ${vinculosPendentes} já contam nas vendas e aguardam vínculo de vendedor/plano.` : '';
     const mensagemValor = revisoesValor ? ` ${revisoesValor} venda(s) aguardam conferência de valor.` : '';
     showToast(`${importadas} venda(s) importada(s), ${linhasEmRevisao} linha(s) aguardam dados essenciais.${mensagemRevisao}${mensagemValor}`, falhas ? 'warning' : 'success');
+    if (historicoIxcDisponivel) await carregarHistoricoImportacaoIxc();
   } catch (error) {
     console.error('[confirmarImportacaoIxc]', error);
+    if (loteImportacaoId) {
+      try {
+        await window._supabase.from('vendas_importacoes_ixc').update({ situacao: 'parcial', pode_desfazer: false, falhas: Math.max(1, falhas), finalizado_em: new Date().toISOString() }).eq('id', loteImportacaoId);
+        await carregarHistoricoImportacaoIxc();
+      } catch (erroHistorico) { console.warn('[confirmarImportacaoIxc] não foi possível finalizar a trilha do lote:', erroHistorico.message); }
+    }
     const mensagem = ['42P01', 'PGRST205'].includes(error.code)
       ? 'A fila de revisão ainda não foi criada. Execute supabase/revisao-importacao-vendas-ixc.sql no SQL Editor do Supabase e tente novamente.'
       : mensagemErroIxc(error, 'A importação não foi concluída. Revise os dados e tente novamente.');

@@ -23,6 +23,10 @@ npx supabase login
 npx supabase functions deploy gerenciar-admins --project-ref xmpurrxwfgzhnrqhrzyt
 ```
 
+## Histórico e mapeamento das importações IXC
+
+Para registrar lotes de importação, permitir desfazer somente lotes íntegros e memorizar vínculos de vendedor/plano corrigidos, execute `supabase/ixc-importacoes-inteligentes.sql` no SQL Editor do projeto. Sem essa migração, a importação continua funcionando normalmente, mas o histórico de lotes e os vínculos memorizados ficam indisponíveis.
+
 Mantenha a verificação JWT da função habilitada. Depois, publique também a versão atualizada do site estático para liberar a nova área no painel.
 
 ## Publicação
