@@ -2112,9 +2112,12 @@ async function gerarRelatorioGerencialRegionalPDF(evt) {
       valor: totaisMetaRegional.valor,
       renovacoes: totaisMetaRegional.renovacoes,
     };
-    const idsOpaParticipantes = new Set(vendedoresAtuais.filter(item => item.participaOpa).map(item => item.id));
+    const idsOpaParticipantes = new Set(vendedoresAtuais.filter(item => item.participaOpa).map(item => String(item.id)));
     const opaAtualParticipantes = opaAtual.filter(item => idsOpaParticipantes.has(String(item.vendedor_id)));
-    const idsOpaAnterior = new Set(vendedoresAnteriores.filter(item => item.participaOpa).map(item => item.id));
+    const vendedoresOpaEsperados = vendedoresAtuais.filter(item => item.participaOpa);
+    const idsOpaComLancamento = new Set(opaAtualParticipantes.map(item => String(item.vendedor_id)));
+    const vendedoresOpaSemLancamento = Math.max(0, vendedoresOpaEsperados.length - idsOpaComLancamento.size);
+    const idsOpaAnterior = new Set(vendedoresAnteriores.filter(item => item.participaOpa).map(item => String(item.id)));
     const opaAnteriorParticipantes = opaAnterior.filter(item => idsOpaAnterior.has(String(item.vendedor_id)));
     const totalOpa = opaAtualParticipantes.reduce((total, item) => total + Number(item.encerrados || 0) + Number(item.transferidos || 0), 0);
     const encerradosOpa = opaAtualParticipantes.reduce((total, item) => total + Number(item.encerrados || 0), 0);
@@ -2259,9 +2262,7 @@ async function gerarRelatorioGerencialRegionalPDF(evt) {
       ['VALOR VENDIDO', fMoney(totais.valor), fmtMetricDelta(totais.valor, valorAnteriorTotal, true)],
       ['TICKET MÉDIO', fMoney(mediaTicket), modoComparacao && ticketAnterior != null ? `Anterior ${fMoney(ticketAnterior)}${variacaoTicket ? ` · ${variacaoTicket}` : ''}` : 'Média da equipe'],
       ['RENOVAÇÕES', fInt(totais.renovacoes), renovAnteriorTotal == null ? 'Comparativo após fechamento' : fmtMetricDelta(totais.renovacoes, renovAnteriorTotal)],
-      ['ATENDIMENTOS OPA', fInt(totalOpa), notaOpaMedia == null
-        ? `${fInt(iniciadosOpa)} iniciados · nota sem lançamento`
-        : `${comparativoFechado && totalOpaAnterior != null ? `Variação ${variacao(totalOpa, totalOpaAnterior)} · ` : ''}nota média ${notaOpaMedia.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`],
+      ['ATENDIMENTOS OPA', fInt(totalOpa), `${idsOpaComLancamento.size}/${vendedoresOpaEsperados.length} participantes com lançamento${vendedoresOpaSemLancamento ? ` · ${vendedoresOpaSemLancamento} sem registro` : ''}${notaOpaMedia == null ? ' · nota sem lançamento' : ` · nota média ${notaOpaMedia.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}`],
     ];
     const kpiY = 45, kpiGap = 4, kpiW = (269 - kpiGap * 4) / 5, kpiH = 27;
     kpis.forEach(([label, valor, nota], index) => {
